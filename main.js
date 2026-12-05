@@ -762,7 +762,63 @@ function create(){
         this.physics.add.collider(hittableObject, CrossPlatform, function(enemy,pltfrm){       //collision enemy + CrossPlatform tiles
         })
 
-        this.physics.add.collider(hittableObject, newPlatform, function(htblobjct, Platform){})   //collision Enemy + platform 
+        this.physics.add.collider(hittableObject, newPlatform, function(htblobjct, Platform){})   //collision Enemy + platform
+
+        // Collisions joueur + ennemis : créées une seule fois ici (avant : recréées à chaque frame dans update())
+        // Le joueur est passé en premier pour que le callback reçoive toujours (joueur, ennemi).
+        var isEnemy = function(plyr, htblobjct){
+            return htblobjct.data !== undefined && htblobjct.data.list.name === 'EnemyOne';
+        };
+
+        this.physics.add.collider(player, hittableObject, function(plyr, htblobjct){            //collision player + box
+            if(htblobjct.data.list.type === 'box'){
+                htblobjct.setVelocityX(0);
+                if(plyr.body.touching.down && htblobjct.body.touching.up){
+                    playerInGround = true;
+                    htblobjct.setGravityY(-1)
+                }
+            }
+        }, isEnemy);
+
+        this.physics.add.overlap(player, hittableObject, function(plyr, htblobjct){             // overlap player + enemies
+            if(counterMovePlayer != 35){
+                if(htblobjct.data.list.AtkCollide === true){                                        // collision Player Guard
+                    if(plyr.data.list.Guard === true){
+
+                        player.data.list.special = player.data.list.special - 1;
+                        if(plyr.flipX === false && htblobjct.flipX === false){
+                            swordImpact2.play();
+                            counterMovePlayer = 14;
+                            htblobjct.data.list.AtkCollide = false;
+                        }
+                        else if(plyr.flipX === true && htblobjct.flipX === true){
+                            swordImpact2.play();
+                            counterMovePlayer = 14;
+                            htblobjct.data.list.AtkCollide = false;
+                        }
+                        else if(plyr.flipX === true && htblobjct.flipX === false){
+                            swordImpact.play();
+                            counterMovePlayer = 28
+                        }
+                        else if(plyr.flipX === false && htblobjct.flipX === true){
+                            swordImpact.play();
+                            counterMovePlayer = 28
+                        }
+                    }else{                                                                          // collision Player KnockBack
+                        swordImpact.play();
+                        counterMovePlayer = 28
+                        plyr.data.list.health--;
+                        htblobjct.data.list.AtkCollide = false;
+
+                        SlashEnemy.anims.play('slashEnemy',true);
+                        SlashEnemy.y = htblobjct.y - 15;
+
+                        if(htblobjct.flipX === false){SlashEnemy.x = htblobjct.x - 100;SlashEnemy.flipX = false}
+                        if(htblobjct.flipX === true){SlashEnemy.x = htblobjct.x + 100;SlashEnemy.flipX = true}
+                    }
+                }
+            }
+        }, isEnemy);
 
         this.physics.add.overlap(                                                                 //overlap player climbTile
             player,
@@ -1941,74 +1997,10 @@ function update(time, delta){
     for(var i = 0; i < hittableObject.children.entries.length; i++){
         if(hittableObject.children.entries[i] != undefined && hittableObject.children.entries[i].data.list.name === 'EnemyOne'){
             
-            var currentEnemy = hittableObject.children.entries[i]; 
+            var currentEnemy = hittableObject.children.entries[i];
 
-            //COLLISION Enemy + player
+            // Les collisions joueur + ennemis sont créées une seule fois dans create()
 
-            this.physics.add.collider(currentEnemy, player, function(htblobjct, plyr){                  // COLLISIONS
-            
-            //playerVelocityX = 20;
-               
-            if(htblobjct.data.list.type === 'box'){
-                htblobjct.setVelocityX(0);                                                              //collision player + box
-                if(plyr.body.touching.down && htblobjct.body.touching.up){
-                    playerInGround = true;
-                    htblobjct.setGravityY(-1)
-                    // htblobjct.body.moves = true
-                }
-            }
-            });
-            ////////////////////////////////////////////////////////////////////////////////////////////
-
-            //OVERLAP player + enemy
-
-            this.physics.add.overlap(currentEnemy, player, function(htblobjct, plyr){               // overlap player + enemies
-                if(counterMovePlayer != 35){
-                    if(htblobjct.data.list.AtkCollide === true){                                        // collision Player Guard                     
-                        if(plyr.data.list.Guard === true){
-                            
-                            player.data.list.special = player.data.list.special - 1;
-                            // htblobjct.data.list.AtkCollide = false;
-                            if(plyr.flipX === false && htblobjct.flipX === false){
-                                swordImpact2.play();
-                                counterMovePlayer = 14;
-                                htblobjct.data.list.AtkCollide = false;
-                            }
-                            else if(plyr.flipX === true && htblobjct.flipX === true){
-                                swordImpact2.play();
-                                counterMovePlayer = 14;
-                                htblobjct.data.list.AtkCollide = false;
-                            }
-                            else if(plyr.flipX === true && htblobjct.flipX === false){
-                                swordImpact.play();
-                                counterMovePlayer = 28
-                            }
-                            else if(plyr.flipX === false && htblobjct.flipX === true){
-                                swordImpact.play();
-                                counterMovePlayer = 28
-                            }
-                        }else{                                                         // collision Player KnockBack
-                            // console.log(htblobjct);
-                            swordImpact.play();
-                            counterMovePlayer = 28
-                            plyr.data.list.health--;
-                            htblobjct.data.list.AtkCollide = false;
-
-                            SlashEnemy.anims.play('slashEnemy',true);
-                            SlashEnemy.y = htblobjct.y - 15;
-
-                            if(htblobjct.flipX === false){SlashEnemy.x = htblobjct.x - 100;SlashEnemy.flipX = false}
-                            if(htblobjct.flipX === true){SlashEnemy.x = htblobjct.x + 100;SlashEnemy.flipX = true}
-
-                        }
-                    }else{
-                        //counterMove = 28
-                    }
-                }
-            });
-
-            ////////////////////////////////////////////////////////////////////////////////////////////
-            
             //COLLISION Attack + enemy
 
             this.physics.overlap(currentEnemy, colideATK, collisionAtkEnemies,null,this)
@@ -2421,6 +2413,21 @@ function update(time, delta){
 
 //FUNCTIONS
 
+// Ajoute un écouteur 'animationupdate' sur un sprite, en REMPLAÇANT celui qui avait déjà été posé
+// au même emplacement (slot). Avant, chaque appel empilait un nouvel écouteur qui n'était jamais
+// retiré : après quelques minutes, des centaines de callbacks tournaient à chaque frame d'animation.
+function setAnimListener(sprite, slot, callback){
+    if(sprite._animListeners === undefined){
+        sprite._animListeners = {};
+    }
+    var previous = sprite._animListeners[slot];
+    if(previous !== undefined){
+        sprite.off('animationupdate', previous);
+    }
+    sprite._animListeners[slot] = callback;
+    sprite.on('animationupdate', callback);
+}
+
 function attackComboOne(){                                                                                      // attack one
         attackinground = true;
         var nameAttack = 'attackOne'
@@ -2429,7 +2436,7 @@ function attackComboOne(){                                                      
         //player.data.list.special = player.data.list.special + 1;
         rageValue = 1
 
-            player.on('animationupdate', ()=>{
+            setAnimListener(player, 'attackOne', ()=>{
                 if(nameAttack === player.anims.currentAnim.key){
                     if(4 === player.anims.currentFrame.index){
                             player.data.list.Eject = 0;
@@ -2465,7 +2472,7 @@ if(player.anims.currentAnim.key === 'attackOne'){
     rageValue = 1
 
 
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'attackTwo', ()=>{
         if(nameAttack2 === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <= 3){
                 if(player.flipX === true){player.setVelocityX(-200)}
@@ -2512,7 +2519,7 @@ function attackComboThree(){
     player.data.list.Eject = 3;
 
 
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'attackThree', ()=>{
         if(nameAttack === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index === 5){
                 if(player.flipX === true){colideATK.setX(player.x -80);colideATK.setY(player.y)}
@@ -2587,7 +2594,7 @@ function attackJump(){                                                          
     var velocityX = player.body.velocity.x
     player.data.list.Eject = 3;
 
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'jumpAtk', ()=>{
         if(nameAttack4 === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index === 4){
                 if(player.flipX === true){colideATK.setX(player.x -65);colideATK.setY(player.y +20)}
@@ -2620,7 +2627,7 @@ function powerAttackJump(){                                                     
         }else{
             rageValue = 1;
         }
-        player.on('animationupdate', ()=>{
+        setAnimListener(player, 'specialAirSlash', ()=>{
             if('specialAirSlash' === player.anims.currentAnim.key){
                 if(player.anims.currentFrame.index == 1){
                     swordAir.play();
@@ -2694,7 +2701,7 @@ function shieldTackle(){                                                        
         rageValue = 1;
     }
     
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'shieldAttack', ()=>{
         if('shieldAttack' === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <= 13 ){
                 if(player.flipX === true){player.setVelocityX(-playerVelocityX * 2)}
@@ -2751,7 +2758,7 @@ function tornadoSlash(){                                                        
     }else{
         rageValue = 1;
     }
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'shoryuSlash', ()=>{
         
         if(nameAttack === player.anims.currentAnim.key){
             
@@ -2840,7 +2847,7 @@ function UltraSlash(){
     spevalue = player.data.list.special = player.data.list.special - 3;
     rageValue = 0;
 
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'ultra', ()=>{
         if(player.data.list.health <= 0){
             counterMovePlayer = 999;
         }
@@ -2987,7 +2994,7 @@ function UltraSlash(){
 function spinningSlash(){
     player.anims.play('spinningSlash',true)
     spevalue = player.data.list.special = player.data.list.special - 2;
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'spinningSlash', ()=>{
         if('spinningSlash' === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <= 2){
                 if(player.flipX === true){colideATK.setX(player.x +60);colideATK.setY(player.y +10)}
@@ -3043,7 +3050,7 @@ function KnockBack(){                                                           
     playerCanFall = false
     player.anims.play({ key: 'knockBack', startFrame: 1 }, true);
     var nameAction = 'knockBack';
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'knockBack', ()=>{
         if(nameAction === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <=5){
                 if(player.flipX === true){
@@ -3096,7 +3103,7 @@ function GuardKnockBack(){
     playerCanFall = false
     player.anims.play('protectGuard', true);
     var nameAction = 'protectGuard';
-    player.on('animationupdate', ()=>{
+    setAnimListener(player, 'protectGuard', ()=>{
         if(nameAction === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <=4){
                 if(player.flipX === true){player.setVelocityX(300)}
@@ -3221,7 +3228,7 @@ enemy1.setBounce(0, 0)
         enemy1.anims.play(animsName, true)
 
         if(GameOver === false){
-            enemy1.on('animationupdate', ()=>{
+            setAnimListener(enemy1, 'walkFront', ()=>{
                 if(animsName === enemy1.anims.currentAnim.key){
                         game.physics.moveToObject(enemy1, target, enemy1.data.list.randomValue);
                         enemy1.setVelocityY(300);
@@ -3250,7 +3257,7 @@ function enemyWalkBack(enemy1,target,game){                                     
     enemy1.data.list.AttackIsFinish = false
     enemy1.setVelocityY(400);
     
-    enemy1.on('animationupdate', ()=>{
+    setAnimListener(enemy1, 'walkBack', ()=>{
         if('walkRunMan' === enemy1.anims.currentAnim.key){
             //game.physics.moveToObject(enemy1, target,0);
             if(enemy1.anims.currentFrame.index < 10){
@@ -3283,7 +3290,7 @@ function enemyAttack(enemyone, currentArrow){
 //console.log('enemyHealth :'+ enemyone.data.list.health);
     enemyone.anims.play(animsName,true)
     
-    enemyone.on('animationupdate', ()=>{                                                                // attack enemy1
+    setAnimListener(enemyone, 'attack', ()=>{                                                                // attack enemy1
         if('attackEnemy1' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index >= 4 &&
                 enemyone.anims.currentFrame.index <= 6){
@@ -3461,7 +3468,7 @@ function enemyAttackTwo(enemyone){
 
     enemyone.anims.play(animsName,true)
     
-    enemyone.on('animationupdate', ()=>{                                                                
+    setAnimListener(enemyone, 'attackTwo', ()=>{                                                                
         if('attackTwoAssassin' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index <= 5){
                 enemyone.setVelocityY(-400); 
@@ -3589,7 +3596,7 @@ if(enmy.data.list.type != 'box'){
             enmy.anims.play(animsName,true);
             //var enemyAction2 = 'knockbackEnemy1';
             //console.log(animsName);
-                enmy.on('animationupdate', ()=>{
+                setAnimListener(enmy, 'knockback', ()=>{
                     if(animsName === enmy.anims.currentAnim.key){
 
                         if(enmy.anims.currentFrame.index <= 3){
@@ -3612,7 +3619,7 @@ if(enmy.data.list.type != 'box'){
         
         enmy.data.list.CounterMove = 77;
         
-            enmy.on('animationupdate', ()=>{
+            setAnimListener(enmy, 'eject', ()=>{
                 if(animsName2 === enmy.anims.currentAnim.key){
                     if(enmy.anims.currentFrame.index <= 3){
                         if(enmy.flipX === true){enmy.setVelocityX(-200)}
@@ -3671,7 +3678,7 @@ if(enmy.data.list.type != 'box'){
 
         enmy.data.list.CounterMove = 77;
 
-        enmy.on('animationupdate', ()=>{
+        setAnimListener(enmy, 'expulse', ()=>{
             if(animsName2 === enmy.anims.currentAnim.key){
                 if(enmy.anims.currentFrame.index <= 3){
                     if(enmy.flipX === true){enmy.setVelocityX(0)}
@@ -3693,7 +3700,7 @@ if(enmy.data.list.type != 'box'){
     
             enmy.data.list.CounterMove = 77;
     
-            enmy.on('animationupdate', ()=>{
+            setAnimListener(enmy, 'knockbackEject3', ()=>{
                 if(animsName2 === enmy.anims.currentAnim.key){
                     if(enmy.anims.currentFrame.index <= 3){
                         if(enmy.flipX === true){enmy.setVelocityX(-200)}
@@ -3723,7 +3730,7 @@ function enemyDie(enmyOne){
 
     var animsName = 'fall'+enmyOne.data.list.type
     enmyOne.anims.play(animsName, true);
-    enmyOne.on('animationupdate', ()=>{
+    setAnimListener(enmyOne, 'fall', ()=>{
         if(enmyOne.anims != undefined){
             if(animsName === enmyOne.anims.currentAnim.key){
                 if(enmyOne.anims.currentFrame.index <= 3 &&
@@ -3823,7 +3830,7 @@ function knockBox(enmy){
     if(enmy.data.list.health === 1){
         enmy.anims.play({key : 'damageTwo', startFrame : 0},true);
     }
-    enmy.on('animationupdate', ()=>{
+    setAnimListener(enmy, 'knockBox', ()=>{
         
         if(enmy.anims.currentFrame.index === 8){
             enmy.data.list.CounterMove = 0
