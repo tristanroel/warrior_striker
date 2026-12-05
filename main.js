@@ -173,7 +173,6 @@ function preload(){
     this.load.tilemapTiledJSON('tiles', 'assets/levelOne/forest.json')
 
     this.load.spritesheet('controlHelp','assets/Sprites/controlHelp.png', {frameWidth : 501, frameHeight : 318});
-    this.load.spritesheet('piecette','assets/Coin.png', {frameWidth : 8, frameHeight : 8});
     this.load.spritesheet('seal','assets/Sprites/fx.png', {frameWidth : 170, frameHeight : 170});
 
     this.load.spritesheet('hero', 'assets/Sprites/hero.png',{frameWidth: 170, frameHeight: 170});
@@ -698,7 +697,7 @@ function create(){
                         oldItem.destroy();
                     }
                 });
-                var clover = Item.create(spawnX,spawnY-14,'merchant',0,true);
+                var clover = Item.create(spawnX,spawnY-14,'hero',177,true);   // 1re frame de l'animation 'dealer'
                 clover.setScale(2);
                 clover.flipX = true
                 clover.body.setSize(15, 57).setOffset(50,70);
@@ -3102,6 +3101,7 @@ function createCoin(thebox){                                                    
     piece.setBounce(1);
     piece.setVelocityX(Phaser.Math.Between(-110, 110))
     setTimeout(()=>{
+        if(!piece.active){ return; }   // pièce déjà ramassée
         piece.setBounce(0.95);
         piece.setVelocityX(0);
     },1600)
@@ -3282,6 +3282,7 @@ function enemyAttack(enemyone, currentArrow){
                 //enemyone.anims.pause();
 
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },50)
@@ -3308,6 +3309,7 @@ function enemyAttack(enemyone, currentArrow){
                     enemyone.setOffset(15, 90)
                 }
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     //enemyone.anims.pause();
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
@@ -3327,6 +3329,7 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.AtkCollide = true
                 enemyone.setSize(140,56)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },150)
@@ -3338,6 +3341,7 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.AtkCollide = true
                 enemyone.setSize(180,56)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },150)
@@ -3354,6 +3358,7 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.AtkCollide = true
                 enemyone.setSize(90,56)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },150)
@@ -3366,6 +3371,7 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.AtkCollide = true
                 enemyone.setSize(90,56)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },150)
@@ -3392,6 +3398,7 @@ function enemyAttack(enemyone, currentArrow){
 
                 enemyone.setSize(100,56)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },50)
@@ -3407,6 +3414,7 @@ function enemyAttack(enemyone, currentArrow){
 
                 enemyone.setSize(160,73)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(30,73);
                     enemyone.data.list.AtkCollide = false;
                 },50)
@@ -3416,6 +3424,7 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.IsInvulnerable = false
                 enemyone.setSize(170,73)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(30, 73)
                     enemyone.data.list.AtkCollide = false
                 },50)
@@ -3458,6 +3467,7 @@ function enemyAttackTwo(enemyone){
 
                 enemyone.setSize(100,56)
                 setTimeout(()=>{
+                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },50)
