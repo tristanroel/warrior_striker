@@ -41,12 +41,26 @@ var upkey;
 var touchesAttack;    
 
 
-///Provisoire
-var theGamePad;
-var gamepadJump; // : boolean
-var gamepadAttack; // : boolean
-/////////////////////////////////
-var gamePadCombo;
+// MANETTE
+var theGamePad = null;  // dernière manette utilisée (null tant qu'aucune)
+var gamepadJump;        // : boolean, saut demandé à la manette
+var gamepadAttack;      // : boolean, attaque demandée à la manette
+var pollGamepadStick = function(){};  // définie dans create(), appelée au début de update()
+
+// Bouton 'index' de la manette enfoncé ? (disposition standard : 0 A, 1 B, 2 X, 3 Y, 12-15 croix)
+function padPressed(index){
+    return theGamePad !== null && theGamePad.buttons[index] !== undefined && theGamePad.buttons[index].pressed;
+}
+function padStickX(){ return theGamePad !== null ? theGamePad.leftStick.x : 0; }
+function padStickY(){ return theGamePad !== null ? theGamePad.leftStick.y : 0; }
+function padLeft(){  return padPressed(14) || padStickX() <= -0.5; }
+function padRight(){ return padPressed(15) || padStickX() >= 0.5; }
+function padUp(){    return padPressed(12) || padStickY() <= -0.5; }
+
+// Le joueur est mort, ou la partie est finie (boss vaincu) : il ne doit plus pouvoir attaquer
+function playerIsDead(){
+    return player.data.list.health <= 0 || GameOver === true || gameIsFinish === true;
+}
 
 
 var rageValue;
@@ -189,7 +203,6 @@ function create(){
     PlayerTouchEnemy = false;
     attackinground = false;
     playerCanFall = true;
-    gamePadCombo = [];
     enemyNumberId = 0;
     rageMode = false;
     canShoryu = true;
@@ -693,17 +706,9 @@ function create(){
     touchesAttack.enabled = false;
     touchesGuard = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I); //Guard
 
-    var tornadoSlashLeft = this.input.keyboard.createCombo([83, 68, 74], {resetOnMatch:true, maxKeyDelay:700}); //300ms pour taper le combo, sinon se reinitialise
-    var tornadoSlashRight = this.input.keyboard.createCombo([83, 81, 74], {resetOnMatch:true, maxKeyDelay:700}); 
 
-    var UltraSlashLeft = this.input.keyboard.createCombo([81, 83, 68, 74], {resetOnMatch:true, maxKeyDelay:700}); //300ms pour taper le combo, sinon se reinitialise
-    var UltraSlashRight = this.input.keyboard.createCombo([68, 83, 81, 74], {resetOnMatch:true, maxKeyDelay:700}); 
 
-    var ShieldAttackLeft = this.input.keyboard.createCombo([83,68,73], {resetOnMatch:true, maxKeyDelay:700}); 
-    var ShieldAttackRight = this.input.keyboard.createCombo([83, 81, 73], {resetOnMatch:true, maxKeyDelay:700}); 
 
-    var SpinningSlashR = this.input.keyboard.createCombo([74, 73 ], {resetOnMatch:true, maxKeyDelay:100}); 
-    var SpinningSlashL = this.input.keyboard.createCombo([73, 74 ], {resetOnMatch:true, maxKeyDelay:100}); 
     this.input.keyboard.on('keydown-K', function (event) {
         if(player.data.list.Potion === true){
             player.data.list.Potion = false;
@@ -712,7 +717,6 @@ function create(){
         } 
     });
     this.input.keyboard.on('keydown-J', function (event) {
-        theGamePad.X = false
         startGameEvent()
     });
 
@@ -734,54 +738,103 @@ function create(){
     this.input.keyboard.on('keydown-ZERO', teleportToBoss);
     this.input.keyboard.on('keydown-NUMPAD_ZERO', teleportToBoss);
 
-    // COMBOS CLAVIER
-    // Les combos reconnus pendant une frame sont mis en attente, puis résolus au début de update().
-    // Ça permet de donner la priorité à l'Ultra Slash (Q,S,D,J) sur le Tornado Slash (S,D,J), dont la
-    // manipulation est contenue dans la sienne : avant, les deux partaient sur le même appui de J,
-    // le Tornado consommait 1 barre et l'Ultra n'avait plus assez de jauge pour partir.
-    var pendingCombos = [];
-    this.input.keyboard.on('keycombomatch', function(combo){
-        pendingCombos.push(combo);
-    });
+    // ===============================================================================================
+    // ENTRÉES UNIFIÉES CLAVIER + MANETTE
+    // Le clavier et la manette alimentent le même historique d'actions (LEFT, RIGHT, DOWN, UP, ATTACK,
+    // GUARD). Les attaques spéciales y sont reconnues avec les mêmes manipulations, les mêmes délais
+    // et les mêmes coûts pour les deux :
+    //   Tornado Slash  : bas, côté, attaque              1 barre (en l'air : Power Attack Jump, 2 barres)
+    //   Ultra Slash    : côté, bas, autre côté, attaque  3 barres (en l'air : 2 barres)
+    //   Shield Tackle  : bas, côté, garde                2 barres
+    //   Spinning Slash : attaque + garde, ou garde + attaque, en moins de 100 ms   2 barres
+    // Clavier : Q gauche, D droite, S bas, Z haut, J attaque, I garde
+    // Manette : croix ou stick gauche, X/Carré attaque, Y/Triangle garde, A/Croix saut, B/Rond potion
+    // ===============================================================================================
+    var inputHistory = [];      // [{action, time}] : dernières actions appuyées
+    var pendingSpecial = null;  // attaque spéciale reconnue, lancée au début de update()
 
-    var isTornado  = function(combo){ return combo === tornadoSlashLeft || combo === tornadoSlashRight; };
-    var isUltra    = function(combo){ return combo === UltraSlashLeft   || combo === UltraSlashRight; };
-    var isShield   = function(combo){ return combo === ShieldAttackLeft || combo === ShieldAttackRight; };
-    var isSpinning = function(combo){ return combo === SpinningSlashL   || combo === SpinningSlashR; };
+    // Par ordre de priorité : la manip de l'Ultra contient celle du Tornado, elle doit passer avant.
+    // 'SIDE' = gauche ou droite ; 'OTHER_SIDE' = le côté opposé au côté précédent de la séquence.
+    var SPECIAL_MOVES = [
+        { name: 'ultra',    steps: ['SIDE', 'DOWN', 'OTHER_SIDE', 'ATTACK'], maxDelay: 700 },
+        { name: 'tornado',  steps: ['DOWN', 'SIDE', 'ATTACK'],               maxDelay: 700 },
+        { name: 'shield',   steps: ['DOWN', 'SIDE', 'GUARD'],                maxDelay: 700 },
+        { name: 'spinning', steps: ['ATTACK', 'GUARD'],                      maxDelay: 100 },
+        { name: 'spinning', steps: ['GUARD', 'ATTACK'],                      maxDelay: 100 },
+    ];
 
-    // Lance l'attaque spéciale correspondant au combo si les conditions sont remplies.
-    // Renvoie true si l'attaque part.
-    var triggerSpecialCombo = function(combo){
+    var isSide = function(action){ return action === 'LEFT' || action === 'RIGHT'; };
+
+    // Vrai si les dernières actions de l'historique forment exactement cette manipulation,
+    // avec moins de maxDelay ms entre deux appuis
+    var matchesEnd = function(move){
+        var n = move.steps.length;
+        if(inputHistory.length < n){ return false; }
+        var entries = inputHistory.slice(-n);
+        for(var k = 0; k < n; k++){
+            var step = move.steps[k];
+            var action = entries[k].action;
+            if(step === 'SIDE'){
+                if(!isSide(action)){ return false; }
+            }
+            else if(step === 'OTHER_SIDE'){
+                var previousSide = null;
+                for(var p = k - 1; p >= 0; p--){
+                    if(isSide(entries[p].action)){ previousSide = entries[p].action; break; }
+                }
+                if(!isSide(action) || action === previousSide){ return false; }
+            }
+            else if(step !== action){ return false; }
+
+            if(k > 0 && entries[k].time - entries[k - 1].time > move.maxDelay){ return false; }
+        }
+        return true;
+    };
+
+    var pushInput = function(action){
+        inputHistory.push({ action: action, time: performance.now() });
+        if(inputHistory.length > 8){ inputHistory.shift(); }
+        for(var m = 0; m < SPECIAL_MOVES.length; m++){
+            if(matchesEnd(SPECIAL_MOVES[m])){
+                pendingSpecial = SPECIAL_MOVES[m].name;
+                inputHistory = [];                                  // une manip ne sert qu'une fois
+                return;
+            }
+        }
+    };
+
+    // Lance l'attaque spéciale si les conditions sont remplies. Renvoie true si elle part.
+    var triggerSpecial = function(name){
         var special = player.data.list.special;
         if(playerInGround === true){
-            if(isTornado(combo) && canShoryu === true && special >= 1){            // 1 barre
+            if(name === 'tornado' && canShoryu === true && special >= 1){
                 counterMovePlayer = 32;
                 tornadoSlash();
                 return true;
             }
-            if(isUltra(combo) && special >= 3){                                     // 3 barres
+            if(name === 'ultra' && special >= 3){
                 counterMovePlayer = 33;
                 UltraSlash();
                 return true;
             }
-            if(isShield(combo) && special >= 2){                                    // 2 barres
+            if(name === 'shield' && special >= 2){
                 shieldTackle();
                 counterMovePlayer = 36;
                 return true;
             }
-            if(isSpinning(combo) && special >= 2){                                  // 2 barres (dans les deux sens)
+            if(name === 'spinning' && special >= 2){
                 spinningSlash();
                 counterMovePlayer = 35;
                 return true;
             }
         }else{
-            if(isTornado(combo) && special >= 2){                                   // en l'air : Power Attack Jump, 2 barres
+            if(name === 'tornado' && special >= 2){                // Power Attack Jump
                 counterMovePlayer = 34;
                 attackintheair = true;
                 powerAttackJump();
                 return true;
             }
-            if(isUltra(combo) && special >= 3){                                     // en l'air : coûte 2 barres (3 - 1)
+            if(name === 'ultra' && special >= 3){                  // coûte 2 barres en l'air (3 - 1)
                 player.data.list.special++
                 counterMovePlayer = 33;
                 UltraSlash();
@@ -793,247 +846,68 @@ function create(){
 
     // Appelée au début de update(). Renvoie true si une attaque spéciale est partie pendant cette frame.
     resolveSpecialCombos = function(){
-        if(pendingCombos.length === 0){ return false; }
-        var combos = pendingCombos;
-        pendingCombos = [];
-        var ultraMatched = combos.some(isUltra);
-        var fired = false;
-        combos.forEach(function(combo){
-            if(ultraMatched && isTornado(combo)){ return; }                     // l'Ultra est prioritaire
-            if(triggerSpecialCombo(combo)){ fired = true; }
-        });
-        return fired;
+        var name = pendingSpecial;
+        pendingSpecial = null;
+        if(name === null || startGame === true || playerIsDead()){ return false; }  // écran titre ou joueur mort
+        return triggerSpecial(name);
     };
 
-    //////////////////////////////////////////////////////////////////////////////////////////////////
+    // CLAVIER
+    var KEY_ACTIONS = { 81: 'LEFT', 68: 'RIGHT', 83: 'DOWN', 90: 'UP', 74: 'ATTACK', 73: 'GUARD' };
+    this.input.keyboard.on('keydown', function(event){
+        if(event.repeat){ return; }                                 // touche maintenue : la répétition auto ne compte pas
+        var action = KEY_ACTIONS[event.keyCode];
+        if(action !== undefined){ pushInput(action); }
+    });
 
-    // GAMEPAD
+    // MANETTE (numéros des boutons dans la disposition standard)
+    var PAD = { A: 0, B: 1, X: 2, Y: 3, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+    var PAD_ACTIONS = { 2: 'ATTACK', 3: 'GUARD', 12: 'UP', 13: 'DOWN', 14: 'LEFT', 15: 'RIGHT' };
 
     gamepadAttack = false;
     gamepadJump = false;
-    theGamePad = this.input.gamepad.on('down', function(pad, button, index){
-        theGamePad = pad
-        text.setText('Playing with : ' + pad.id);
+    theGamePad = this.input.gamepad.pad1 || null;                  // manette déjà branchée au redémarrage
 
-        if(pad._RCBottom.pressed && playerInGround === true && counterMovePlayer === 0){ //jump
+    this.input.gamepad.on('down', function(pad, button){
+        theGamePad = pad;
+        text.setText('Playing with : ' + pad.id);
+        var index = button.index;
+
+        if(index === PAD.A && playerInGround === true && counterMovePlayer === 0){   // saut
             gamepadJump = true;
         }
-        if(pad._RCLeft.pressed){    //Attack
-            gamePadCombo.push(74);
+        if(index === PAD.X){                                                          // attaque
+            gamepadAttack = true;
             startGameEvent();
-
         }
-        if(pad._RCTop.pressed){    //Protect
-            gamePadCombo.push(73);
+        if(index === PAD.B && player.data.list.Potion === true){                     // potion
+            player.data.list.Potion = false;
+            player.data.list.health = 10;
+            itembar.setFrame(11);
         }
-        if(pad._RCRight.pressed){    //Rond/B
-            gamePadCombo.push('D');
-            if(player.data.list.Potion === true){
-                player.data.list.Potion = false;
-                player.data.list.health = 10;
-                itembar.setFrame(11);
-            } 
-        }
-        if(pad._RCBottom.pressed){    //X/A/jump
-            gamePadCombo.push('J');
-        }
-        if(pad._LCTop.pressed){  //up
-            gamePadCombo.push('H');
-        }
-        if(pad._LCBottom.pressed){  //down
-            gamePadCombo.push(83);
-        }
-        if(pad._LCRight.pressed){   //Right
-            gamePadCombo.push(81);
-        }
-        if(pad._LCLeft.pressed){    //Left
-            gamePadCombo.push(68);
+        if(counterMovePlayer === 999){                                                // saisie du nom (comme Z / S au clavier)
+            if(index === PAD.UP){ AlphabetCount++; if(AlphabetCount > 26){ AlphabetCount = 0; } }
+            if(index === PAD.DOWN){ AlphabetCount--; if(AlphabetCount < 0){ AlphabetCount = 26; } }
         }
 
-        let checker = (arr, target) => target.every(v => arr.includes(v));
-        let comboResponse;
-        for(let i = 0; i < gamePadCombo.length; i++){
-            comboResponse = 0;
-            if(playerInGround === true){
+        var action = PAD_ACTIONS[index];
+        if(action !== undefined){ pushInput(action); }
+    });
 
-                if(checker(gamePadCombo, SpinningSlashL.keyCodes) == true){
-                    if(player.data.list.special >= 2){
-                        spinningSlash();
-                        counterMovePlayer = 35;
-
-                    }
-                }
-
-                if(gamePadCombo[i] == 83){
-                    if(counterMovePlayer === 999){
-                        AlphabetCount-- 
-                        if(AlphabetCount < 0){AlphabetCount = 26}
-                        gamePadCombo = [];
-                    }
-                    let val = i + 1;
-                    if(gamePadCombo[val] == 81){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 74){ //shoryu
-                            comboResponse++   
-                            gamePadCombo = [];
-                            break;
-                        }
-                        else if(gamePadCombo[val2] == 73){ //shieldTackle
-                            comboResponse += 3
-                            gamePadCombo = [];
-                            break;
-                        }
-                    }else if(gamePadCombo[val] == 68){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 74){   //shoryu
-                            comboResponse++
-                            gamePadCombo = [];
-                            break;
-                        }
-                        else if(gamePadCombo[val2] == 73){  //shieldTackle
-                            comboResponse += 3
-                            gamePadCombo = [];
-                            break;
-                        }
-                    }
-                }if(gamePadCombo[i] == 81){
-
-                    let val = i + 1;
-
-                    if(gamePadCombo[val] == 83){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 68){
-                            let val3 = val2 + 1;
-                            if(gamePadCombo[val3] == 74){ //ultra
-                                    comboResponse += 2
-                                gamePadCombo = [];
-                                break;
-                            }
-                        }
-                    }
-                }if(gamePadCombo[i] == 68){
-
-                    let val = i + 1;
-
-                    if(gamePadCombo[val] == 83){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 81){
-                            let val3 = val2 + 1;
-                            if(gamePadCombo[val3] == 74){  //ultra
-                                    comboResponse +=2
-                                gamePadCombo = [];
-                                break;
-                            }else if(gamePadCombo[val2] == 73){ //shieldTackle
-                                gamePadCombo = [];
-                                break;
-                            }
-                        }
-                    }
-                }
-                if(gamePadCombo[i] == 74){
-                    gamepadAttack = true;
-                    gamePadCombo = [];
-                    break;
-
-                }
-                if(gamePadCombo[i] == "H"){
-                    if(counterMovePlayer === 999){
-                        if(AlphabetCount > 26){AlphabetCount = 0};    
-                        AlphabetCount++ 
-                        gamePadCombo = [];       
-                    }
-                }
-            }else{
-                if(gamePadCombo[i] == 83){
-                    let val = i + 1;
-                    if(gamePadCombo[val] == 81){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 74){ //SpeJump
-                            comboResponse+= 5
-                            gamePadCombo = [];
-                            break;
-                        }
-                        else if(gamePadCombo[val2] == 73){ //shieldTackle
-                            gamePadCombo = [];
-                            break;
-                        }
-                    }else if(gamePadCombo[val] == 68){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 74){ //SpeJump
-                            comboResponse+=5
-                            gamePadCombo = [];
-                            break;
-                        }
-                    }
-                }if(gamePadCombo[i] == 81){
-                    let val = i + 1;
-                    if(gamePadCombo[val] == 83){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 68){
-                            let val3 = val2 + 1;
-                            if(gamePadCombo[val3] == 74){ //ultra
-                                    comboResponse += 6
-                                gamePadCombo = [];
-                                break;
-                            }
-                        }
-                    }
-                }if(gamePadCombo[i] == 68){
-                    let val = i + 1;
-                    if(gamePadCombo[val] == 83){
-                        let val2 = val + 1;
-                        if(gamePadCombo[val2] == 81){
-                            let val3 = val2 + 1;
-                            if(gamePadCombo[val3] == 74){ //ultra
-                                    comboResponse +=6
-                                gamePadCombo = [];
-                                break;
-                            }
-                        }
-                    }
-                }if(gamePadCombo[i] == 74){
-                    gamepadAttack = true;
-                    gamePadCombo = [];
-                    break;
-                }
-            }
+    // Stick gauche : chaque nouvelle direction franche (au-delà de la moitié) compte comme un appui,
+    // pour pouvoir faire les manips (quart de cercle, demi-cercle) au stick. Appelée au début de update().
+    var lastStickAction = null;
+    pollGamepadStick = function(){
+        var action = null;
+        var sx = padStickX();
+        var sy = padStickY();
+        if(Math.max(Math.abs(sx), Math.abs(sy)) >= 0.5){
+            if(Math.abs(sx) >= Math.abs(sy)){ action = sx < 0 ? 'LEFT' : 'RIGHT'; }
+            else { action = sy < 0 ? 'UP' : 'DOWN'; }
         }
-
-        if(comboResponse == 1){
-                if(player.data.list.special >= 1){
-                counterMovePlayer = 32;
-                attackintheair = true;
-                tornadoSlash();
-                }
-        }
-        if(comboResponse == 2){
-            if(player.data.list.special >= 4){
-            counterMovePlayer = 33;
-            UltraSlash();
-            }
-        }
-        if(comboResponse == 3){
-            if(player.data.list.special >= 2){
-            shieldTackle();
-            counterMovePlayer = 36;
-            }
-        }
-        if(comboResponse == 5){
-            if(player.data.list.special >= 2){
-            counterMovePlayer = 34; //35 apparement
-            attackintheair = true;
-            powerAttackJump();
-            }
-        }
-        if(comboResponse == 6){
-            if(player.data.list.special >= 4){
-            attackintheair = true;
-            counterMovePlayer = 33;
-            UltraSlash();
-            }
-        }
-
-    }, this);
+        if(action !== null && action !== lastStickAction){ pushInput(action); }
+        lastStickAction = action;
+    };
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
@@ -1525,7 +1399,8 @@ function create(){
 function update(time, delta){
 
     nowTime = time;
-    var specialFired = resolveSpecialCombos();                  // attaques spéciales tapées au clavier
+    pollGamepadStick();                                         // directions du stick gauche
+    var specialFired = resolveSpecialCombos();                  // attaques spéciales (clavier et manette)
 
     // FIN DU COMBO : plus de COMBO_WINDOW_MS sans toucher d'ennemi -> les points du combo sont encaissés.
     // (avant : le combo s'arrêtait dès que le joueur restait immobile une seule frame)
@@ -1811,6 +1686,7 @@ function update(time, delta){
         // un écouteur 'animationcomplete' et un setTimeout de 5 s par frame).
         if(gameOverStartTime === null){
             gameOverStartTime = time;
+            colideATK.setPosition(-800, 0);                         // retire la zone de coup d'une attaque en cours
             themeSong.stop();
 
             if(!gameIsFinish){
@@ -1850,7 +1726,7 @@ function update(time, delta){
                     localStorage.setItem('score', Score)
                 }
 
-                if(touchesAttack._justDown === true  || theGamePad.X){                       // Restart Game
+                if(touchesAttack._justDown === true  || padPressed(2)){                       // Restart Game
                     this.registry.destroy(); //destroy registry
                     this.events.off(); // disable all active events
                     this.scene.start(); // restart current scene
@@ -1866,7 +1742,7 @@ function update(time, delta){
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        if(theGamePad.up){                                                       //up (climb pad)
+        if(padUp()){                                                       //up (climb pad)
             if(counterMovePlayer === 0){
                 if(playerInGround === false){
                     player.data.list.Climb = true
@@ -1876,11 +1752,11 @@ function update(time, delta){
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-        if (leftkey.isDown && counterMovePlayer === 0 || theGamePad.left  && counterMovePlayer === 0){              //left
+        if (leftkey.isDown && counterMovePlayer === 0 || padLeft() && counterMovePlayer === 0){              //left
                 heroLeft();
 
             }
-        else if (rightkey.isDown && counterMovePlayer === 0 || theGamePad.right && counterMovePlayer === 0){       //right
+        else if (rightkey.isDown && counterMovePlayer === 0 || padRight() && counterMovePlayer === 0){       //right
                 heroRight();
 
             }
@@ -1927,7 +1803,7 @@ function update(time, delta){
         }
 
 
-        if (touchesGuard.isDown || theGamePad.Y){                                                                //guard     
+        if (touchesGuard.isDown || padPressed(3)){                                                                //guard     
             if(counterMovePlayer >= 999){
                 NameValueArray.pop();
             }        
@@ -1967,7 +1843,7 @@ function update(time, delta){
             cameraPlayer.shakeEffect.progress = 0                                                   //shaker camera reset
             cameraPlayer.shakeEffect._elapsed = 0
             if(playerInGround){                         //playerInGround = true
-                if(counterMovePlayer <= 2){
+                if(counterMovePlayer <= 2 && !playerIsDead()){
                     var animBefore = currentAnimKey();
                     if(countTest === 2){attackComboThree();}
                     if(counterMovePlayer === 1){attackComboOne();}
@@ -2000,10 +1876,10 @@ function update(time, delta){
                     }
                 }
             }else{                                      //playerInGround = false
-                if(counterMovePlayer === 1){attackJump();}
+                if(counterMovePlayer === 1 && !playerIsDead()){attackJump();}
             }
         }
-        else if(time < attackBufferUntil && playerInGround === true){
+        else if(time < attackBufferUntil && playerInGround === true && !playerIsDead()){
             // BUFFER : rejoue l'appui mémorisé dès que l'enchaînement devient possible
             var anim = currentAnimKey();
             if(counterMovePlayer === 0){                                    // chaîne terminée -> nouveau 1er coup
