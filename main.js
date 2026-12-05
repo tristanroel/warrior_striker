@@ -4,10 +4,6 @@ var configuration = {
     width : 3000,
     height : 1780,
     backgroundColor : '#FFFFFF',
-    fps: {
-        target: 50,
-        forceSetTimeOut: true
-      },
     input : {
         gamepad : true
     },
@@ -29,9 +25,6 @@ var configuration = {
                     tileBias : 36,
                     gravity : {y : 1000},
                 }
-    },
-    audio: {
-        disableWebAudio: true
     }
 }
 
@@ -143,20 +136,6 @@ var gameIsFinish;
 var gameOverStartTime = null;   // moment (ms) où le game over a commencé, null tant que le joueur est en vie
 
 function preload(){
-////////////////////////////////////////////////////// LOADING
-
-    this.load.on('progress', function (value) {
-        console.log(value);
-    });
-                
-    this.load.on('fileprogress', function (file) {
-        console.log(file.src);
-    });
-    this.load.on('complete', function () {
-        console.log('complete');
-    });
-
-//////////////////////////////////////////////////////////////
     this.load.audio('theme', ['assets/audio/gamesong.mp3']);
     this.load.audio('gameover', ['assets/audio/gameover.mp3']);
     this.load.audio('swordImpact', ['assets/audio/Impact5.mp3']);
@@ -356,7 +335,6 @@ function create(){
 
     var itembar = this.add.image(1385,705,'spebar',11).setScale(2).setDepth(2);
     itembar.setScrollFactor(0,0);
-    console.log(itembar);
     
 
     Coin = this.physics.add.group({                                                     // Coin
@@ -597,7 +575,6 @@ function create(){
             // sprites restaient affichés avec leur corps physique, sans IA ni collisions)
             hittableObject.clear(true, true);
             resetBlockCounter ++
-            console.log(resetBlockCounter);
             reset.collideDown = false
             reset.collideLeft = false
             reset.collideRight = false
@@ -904,7 +881,6 @@ function create(){
             player.data.list.Potion = false;
             player.data.list.health = 10;
             itembar.setFrame(11);
-            console.log('item');
         } 
     });
     this.input.keyboard.on('keydown-J', function (event) {
@@ -1058,7 +1034,6 @@ function create(){
                 player.data.list.Potion = false;
                 player.data.list.health = 10;
                 itembar.setFrame(11);
-                console.log('item');
             } 
         }
         if(pad._RCBottom.pressed){    //X/A/jump
@@ -1105,7 +1080,6 @@ function create(){
                     if(counterMovePlayer === 999){
                         AlphabetCount-- 
                         if(AlphabetCount < 0){AlphabetCount = 26}
-                        console.log(counterMovePlayer);
                         gamePadCombo = [];
                     }
                     let val = i + 1;
@@ -1186,7 +1160,6 @@ function create(){
                     if(counterMovePlayer === 999){
                         if(AlphabetCount > 26){AlphabetCount = 0};    
                         AlphabetCount++ 
-                        console.log(gamePadCombo);
                         gamePadCombo = [];       
                     }
                 }
@@ -2283,7 +2256,6 @@ function update(time, delta){
             if(counterMovePlayer === 999){
                 AlphabetCount-- 
                 if(AlphabetCount < 0){AlphabetCount = 26}
-                console.log(counterMovePlayer);
             }
         }  
        
@@ -2306,7 +2278,6 @@ function update(time, delta){
             //NameValueArray.pop();
             if(counterMovePlayer >= 999){
                 NameValueArray.pop();
-                console.log(NameValueArray);
             }        
             if(counterMovePlayer === 0 ){
                 if(playerInGround === true){
@@ -3873,7 +3844,6 @@ function dealEvent(){
         
     }else{
         if(dealMode === true){
-            console.log('oops, not enough money brother');
             controlHelp.setFrame(17);
         }
     }
@@ -3895,7 +3865,6 @@ function uploadScore(username, score) {
 function startGameEvent(){
     if(startGame){
         if(scoreView){
-            console.log(scoreView + startGame);
         }else{
             player.x = 680;
             //player.x = 10000;
