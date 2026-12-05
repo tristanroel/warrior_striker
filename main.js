@@ -448,8 +448,7 @@ function create(){
         }
         DestroyArrow.anims.play('breackArrow', true);
         slashAtk.setY(player.y)
-        if(player.flipX === true){slashAtk.setX(player.x -100)}
-        if(player.flipX === false){slashAtk.setX(player.x +100)}
+        slashAtk.setX(player.flipX ? player.x -100 : player.x +100);
 
         slashAtk.anims.play('slashed', true)
         slashAtk.rotation = Phaser.Math.Between(0,2);
@@ -2263,6 +2262,13 @@ function setAnimListener(sprite, slot, callback){
     sprite.on('animationupdate', callback);
 }
 
+// Place la zone de coup du joueur (colideATK) à 'forward' px DEVANT lui (négatif = derrière),
+// selon le sens où il regarde, et 'dy' px plus bas que son centre (négatif = plus haut).
+function placeAttack(forward, dy){
+    colideATK.setX(player.x + (player.flipX ? -forward : forward));
+    colideATK.setY(player.y + (dy || 0));
+}
+
 function attackComboOne(){                                                                                      // attack one
         attackinground = true;
         var nameAttack = 'attackOne'
@@ -2275,10 +2281,8 @@ function attackComboOne(){                                                      
                 if(nameAttack === player.anims.currentAnim.key){
                     if(4 === player.anims.currentFrame.index){
                             player.data.list.Eject = 0;
-                            if(player.flipX === true){colideATK.setX(player.x -50);colideATK.setY(player.y);}
-                            if(player.flipX === false){colideATK.setX(player.x +50);colideATK.setY(player.y)}    
-                            if(player.flipX === true){player.setVelocityX(-100)}
-                            if(player.flipX === false){player.setVelocityX(100)}
+                            placeAttack(50);
+                            player.setVelocityX(player.flipX ? -100 : 100);
                     };
                     if(player.anims.currentFrame.index >= 5){
                         colideATK.setX(0)
@@ -2310,13 +2314,11 @@ if(player.anims.currentAnim.key === 'attackOne'){
     setAnimListener(player, 'attackTwo', ()=>{
         if(nameAttack2 === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <= 3){
-                if(player.flipX === true){player.setVelocityX(-200)}
-                if(player.flipX === false){player.setVelocityX(200)}
+                player.setVelocityX(player.flipX ? -200 : 200);
             }
             if(player.anims.currentFrame.index === 4){
                 player.data.list.Eject = 2;
-                if(player.flipX === true){colideATK.setX(player.x -50);colideATK.setY(player.y)}
-                if(player.flipX === false){colideATK.setX(player.x +50);colideATK.setY(player.y)}
+                placeAttack(50);
             }
             if(player.anims.currentFrame.index >= 5){
                 colideATK.setX(0)
@@ -2357,12 +2359,10 @@ function attackComboThree(){
     setAnimListener(player, 'attackThree', ()=>{
         if(nameAttack === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index === 5){
-                if(player.flipX === true){colideATK.setX(player.x -80);colideATK.setY(player.y)}
-                if(player.flipX === false){colideATK.setX(player.x +80);colideATK.setY(player.y)}
+                placeAttack(80);
             }
             if(player.anims.currentFrame.index <= 6){
-                if(player.flipX === true){player.setVelocityX(-200)}
-                if(player.flipX === false){player.setVelocityX(200)}
+                player.setVelocityX(player.flipX ? -200 : 200);
                 player.data.list.Eject = 3;
                 countTest = 0;
                 canShoryu = true
@@ -2432,8 +2432,7 @@ function attackJump(){                                                          
     setAnimListener(player, 'jumpAtk', ()=>{
         if(nameAttack4 === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index === 4){
-                if(player.flipX === true){colideATK.setX(player.x -65);colideATK.setY(player.y +20)}
-                if(player.flipX === false){colideATK.setX(player.x +65);colideATK.setY(player.y +20)} 
+                placeAttack(65, 20);
             }
             if(player.anims.currentFrame.index >= 5){
                 colideATK.setX(0)
@@ -2539,26 +2538,22 @@ function shieldTackle(){                                                        
     setAnimListener(player, 'shieldAttack', ()=>{
         if('shieldAttack' === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <= 13 ){
-                if(player.flipX === true){player.setVelocityX(-playerVelocityX * 2)}
-                if(player.flipX === false){player.setVelocityX(playerVelocityX * 2)}
+                player.setVelocityX(player.flipX ? -playerVelocityX * 2 : playerVelocityX * 2);
                 playerCanFall = false;
                 player.setGravityY(-10);
             }
             if(player.anims.currentFrame.index === 9){
-                if(player.flipX === true){colideATK.setX(player.x -40);colideATK.setY(player.y)}
-                if(player.flipX === false){colideATK.setX(player.x +40);colideATK.setY(player.y)}
+                placeAttack(40);
                 player.data.list.Eject = 2;
 
             }
             if(player.anims.currentFrame.index === 10){
-                if(player.flipX === true){colideATK.setX(player.x -60);colideATK.setY(player.y)}
-                if(player.flipX === false){colideATK.setX(player.x +60);colideATK.setY(player.y)}
+                placeAttack(60);
                 player.data.list.Eject = 0;
 
             }
             if(player.anims.currentFrame.index === 11){
-                if(player.flipX === true){colideATK.setX(player.x -70);colideATK.setY(player.y)}
-                if(player.flipX === false){colideATK.setX(player.x +70);colideATK.setY(player.y)}
+                placeAttack(70);
                 player.data.list.Eject = 3;
 
             }
@@ -2600,16 +2595,14 @@ function tornadoSlash(){                                                        
             if(player.anims.currentFrame.index <= 3 ){
                 canShoryu = false
                 player.setGravityY(-1200);
-                if(player.flipX === true){player.setVelocityX(-playerVelocityX * 4)}
-                if(player.flipX === false){player.setVelocityX(playerVelocityX * 4)} 
+                player.setVelocityX(player.flipX ? -playerVelocityX * 4 : playerVelocityX * 4);
                 // console.log(player.body.checkCollision.left = false);
                 // console.log(player.body.checkCollision.right = false);
             }
 
             if(player.anims.currentFrame.index === 2 ){
                 //player.anims.stop()
-                if(player.flipX === true){colideATK.setX(player.x -50);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +50);colideATK.setY(player.y +10)} 
+                placeAttack(50, 10);
             }
             if(player.anims.currentFrame.index >= 3 ){
                 player.data.list.Eject = 0;
@@ -2622,8 +2615,7 @@ function tornadoSlash(){                                                        
                 player.data.list.Eject = 1;
                 //player.anims.stop()
                 playerInGround = false
-                if(player.flipX === true){colideATK.setX(player.x -60);colideATK.setY(player.y -32)}
-                if(player.flipX === false){colideATK.setX(player.x +60);colideATK.setY(player.y -32)} 
+                placeAttack(60, -32);
             }
             
             if(player.anims.currentFrame.index === 5 ){
@@ -2638,8 +2630,7 @@ function tornadoSlash(){                                                        
                 //player.anims.stop()
                 colideATK.setY(player.y -120)
                 player.data.list.Eject = 1;
-                if(player.flipX === true){colideATK.setX(player.x -30);}
-                if(player.flipX === false){colideATK.setX(player.x +30);} 
+                colideATK.setX(player.flipX ? player.x -30 : player.x +30);
             }
             
             if(player.anims.currentFrame.index === 7 ){
@@ -2713,37 +2704,32 @@ function UltraSlash(){
 
                 //player.anims.stop()
                 player.data.list.Eject = 0;
-                if(player.flipX === true){colideATK.setX(player.x -75);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +75);colideATK.setY(player.y +10)} 
+                placeAttack(75, 10);
             }
             if(player.anims.currentFrame.index === 6){
             swordAir.play();
             
                 player.data.list.Eject = 2;
                 //player.anims.stop()
-                if(player.flipX === true){colideATK.setX(player.x -60);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +60);colideATK.setY(player.y +10)} 
+                placeAttack(60, 10);
             }
             if(player.anims.currentFrame.index === 10){
             swordAir.play();
 
                 player.data.list.Eject = 0;
-                if(player.flipX === true){colideATK.setX(player.x -75);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +75);colideATK.setY(player.y +10)} 
+                placeAttack(75, 10);
             }
             if(player.anims.currentFrame.index === 14){
             swordAir.play();
 
                 player.data.list.Eject = 2;
-                if(player.flipX === true){colideATK.setX(player.x -60);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +60);colideATK.setY(player.y +10)} 
+                placeAttack(60, 10);
             }
             if(player.anims.currentFrame.index === 17){
             swordAir.play();
 
                 player.data.list.Eject = 0;
-                if(player.flipX === true){colideATK.setX(player.x -75);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +75);colideATK.setY(player.y +10)} 
+                placeAttack(75, 10);
             }
             // if(player.anims.currentFrame.index === 18){
             //     player.data.list.Eject = 2;
@@ -2754,64 +2740,55 @@ function UltraSlash(){
             swordAir.play();
 
                 player.data.list.Eject = 0;
-                if(player.flipX === true){colideATK.setX(player.x -75);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +75);colideATK.setY(player.y +10)} 
+                placeAttack(75, 10);
             }
             if(player.anims.currentFrame.index === 24){
             swordAir.play();
 
                 player.data.list.Eject = 2;
-                if(player.flipX === true){colideATK.setX(player.x -70);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +70);colideATK.setY(player.y +10)} 
+                placeAttack(70, 10);
             }
             if(player.anims.currentFrame.index === 26){
             swordAir.play();
 
                 player.data.list.Eject = 0;
-                if(player.flipX === true){colideATK.setX(player.x -80);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +80);colideATK.setY(player.y +10)} 
+                placeAttack(80, 10);
             }
             if(player.anims.currentFrame.index === 30){
             swordAir.play();
 
                 player.data.list.Eject = 2;
-                if(player.flipX === true){colideATK.setX(player.x -70);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +70);colideATK.setY(player.y +10)} 
+                placeAttack(70, 10);
             }
             if(player.anims.currentFrame.index === 36){
             swordAir.play();
 
                 player.data.list.Eject = 0;
-                if(player.flipX === true){colideATK.setX(player.x -65);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +65);colideATK.setY(player.y +10)} 
+                placeAttack(65, 10);
             }
             if(player.anims.currentFrame.index === 42){
             swordAir.play();
 
                 player.data.list.Eject = 2;
-                if(player.flipX === true){colideATK.setX(player.x -80);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +80);colideATK.setY(player.y +10)} 
+                placeAttack(80, 10);
             }
             if(player.anims.currentFrame.index === 50){
             swordAir.play();
 
                 player.data.list.Eject = 1;
-                if(player.flipX === true){colideATK.setX(player.x -70);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +70);colideATK.setY(player.y +10)} 
+                placeAttack(70, 10);
             }
             if(player.anims.currentFrame.index === 54){
                 swordAir.play();
                 player.data.list.Eject = 2;
-                if(player.flipX === true){colideATK.setX(player.x -60);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +60);colideATK.setY(player.y +10)} 
+                placeAttack(60, 10);
             }
             if(player.anims.currentFrame.index === 58){
             swordAir.play();
 
                 player.data.list.Eject = 1;
                 player.setVelocityX(0);
-                if(player.flipX === true){colideATK.setX(player.x -85);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +85);colideATK.setY(player.y +10)} 
+                placeAttack(85, 10);
             }
             if(player.anims.currentFrame.index >= 64){
 
@@ -2832,36 +2809,30 @@ function spinningSlash(){
     setAnimListener(player, 'spinningSlash', ()=>{
         if('spinningSlash' === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <= 2){
-                if(player.flipX === true){colideATK.setX(player.x +60);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x -60);colideATK.setY(player.y +10)} 
+                placeAttack(-60, 10);
                 player.data.list.Eject = 3;
                 swordAir.play();
             }
             if(player.anims.currentFrame.index === 3){
-                if(player.flipX === true){colideATK.setX(player.x -60);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +60);colideATK.setY(player.y +10)} 
+                placeAttack(60, 10);
                 player.data.list.Eject = 3;
             }
             if(player.anims.currentFrame.index === 4){
-                if(player.flipX === true){colideATK.setX(player.x -40);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +40);colideATK.setY(player.y +10)} 
+                placeAttack(40, 10);
                 player.data.list.Eject = 1;
                 swordAir.play();
             }
             if(player.anims.currentFrame.index === 6){
-                if(player.flipX === true){colideATK.setX(player.x +60);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x -60);colideATK.setY(player.y +10)} 
+                placeAttack(-60, 10);
                 player.data.list.Eject = 3;
             }
             if(player.anims.currentFrame.index === 7){
-                if(player.flipX === true){colideATK.setX(player.x +40);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x -40);colideATK.setY(player.y +10)} 
+                placeAttack(-40, 10);
                 player.data.list.Eject = 1;
                 swordAir.play();
             }
             if(player.anims.currentFrame.index === 9){
-                if(player.flipX === true){colideATK.setX(player.x -60);colideATK.setY(player.y +10)}
-                if(player.flipX === false){colideATK.setX(player.x +60);colideATK.setY(player.y +10)} 
+                placeAttack(60, 10);
                 player.data.list.Eject = 3;
             }
             if(player.anims.currentFrame.index >= 10){
@@ -2941,8 +2912,7 @@ function GuardKnockBack(){
     setAnimListener(player, 'protectGuard', ()=>{
         if(nameAction === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <=4){
-                if(player.flipX === true){player.setVelocityX(300)}
-                if(player.flipX === false){player.setVelocityX(-300)} 
+                player.setVelocityX(player.flipX ? 300 : -300);
             }
             if(player.anims.currentFrame.index >=5){
                 if(player.body.velocity.y != 0){
@@ -3130,8 +3100,7 @@ function enemyAttack(enemyone, currentArrow){
         if('attackEnemy1' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index >= 4 &&
                 enemyone.anims.currentFrame.index <= 6){
-                    if(enemyone.flipX === true){enemyone.setVelocityX(200)}
-                    if(enemyone.flipX === false){enemyone.setVelocityX(-200)}
+                    enemyone.setVelocityX(enemyone.flipX ? 200 : -200);
             }
             if(enemyone.anims.currentFrame.index === 5){
                 enemyone.data.list.AtkCollide = true
@@ -3228,8 +3197,7 @@ function enemyAttack(enemyone, currentArrow){
                 },150)
             }
             if(enemyone.anims.currentFrame.index < 5 ){
-                if(enemyone.flipX === true){enemyone.setVelocityX(600)}
-                if(enemyone.flipX === false){enemyone.setVelocityX(-600)}
+                enemyone.setVelocityX(enemyone.flipX ? 600 : -600);
             }
             if(enemyone.anims.currentFrame.index === 8 ){
                 enemyone.data.list.AtkCollide = true
@@ -3254,8 +3222,7 @@ function enemyAttack(enemyone, currentArrow){
         if('attackAssassin' === enemyone.anims.currentAnim.key){                                              //attack Assassin
             if(enemyone.anims.currentFrame.index < 10)
                 {
-                    if(enemyone.flipX === true){enemyone.setVelocityX(200)}
-                    if(enemyone.flipX === false){enemyone.setVelocityX(-200)}
+                    enemyone.setVelocityX(enemyone.flipX ? 200 : -200);
                 }
             if(enemyone.anims.currentFrame.index === 4){
                 enemyone.data.list.AtkCollide = true
@@ -3337,8 +3304,7 @@ function enemyAttackTwo(enemyone){
                 },50)
             }
             if(enemyone.anims.currentFrame.index <= 10 ){
-                    if(enemyone.flipX === true){enemyone.setVelocityX(800)}
-                    if(enemyone.flipX === false){enemyone.setVelocityX(-800)}
+                    enemyone.setVelocityX(enemyone.flipX ? 800 : -800);
             }
             if(enemyone.anims.currentFrame.index >= 11 ){ 
                 enemyone.data.list.CounterMove = 0 
@@ -3368,8 +3334,7 @@ function enemyAttackTwo(enemyone){
                 // },50)
             }
             if(enemyone.anims.currentFrame.index <= 10 ){
-                    if(enemyone.flipX === true){enemyone.setVelocityX(1600)}
-                    if(enemyone.flipX === false){enemyone.setVelocityX(-1600)}
+                    enemyone.setVelocityX(enemyone.flipX ? 1600 : -1600);
             }
             if(enemyone.anims.currentFrame.index >= 16 ){
                 enemyone.data.list.AtkCollide = false
@@ -3440,8 +3405,7 @@ if(enmy.data.list.type != 'box'){
 
                         if(enmy.anims.currentFrame.index <= 3){
                             
-                            if(enmy.flipX === true){enmy.setVelocityX(0)}
-                            if(enmy.flipX === false){enmy.setVelocityX(0)}   
+                            enmy.setVelocityX(0);
                         }
                         if(enmy.anims.currentFrame.index >= 5){ 
                                 enmy.data.list.CounterMove = 0
@@ -3461,26 +3425,22 @@ if(enmy.data.list.type != 'box'){
             setAnimListener(enmy, 'eject', ()=>{
                 if(animsName2 === enmy.anims.currentAnim.key){
                     if(enmy.anims.currentFrame.index <= 3){
-                        if(enmy.flipX === true){enmy.setVelocityX(-200)}
-                        if(enmy.flipX === false){enmy.setVelocityX(200)}  
+                        enmy.setVelocityX(enmy.flipX ? -200 : 200);
                         enmy.setVelocityY(-300)
 
                     }
                     if(enmy.anims.currentFrame.index === 5){
-                        if(enmy.flipX === true){enmy.setVelocityX(-100)}
-                        if(enmy.flipX === false){enmy.setVelocityX(100)}   
+                        enmy.setVelocityX(enmy.flipX ? -100 : 100);
                         enmy.setVelocityY(-200)
                     }
                     if(enmy.anims.currentFrame.index >= 6 &&
                         enmy.anims.currentFrame.index <= 7){
-                            if(enmy.flipX === true){enmy.setVelocityX(-200)}
-                            if(enmy.flipX === false){enmy.setVelocityX(200)}
+                            enmy.setVelocityX(enmy.flipX ? -200 : 200);
                             enmy.setVelocityY(0)
                         }
                         if(enmy.anims.currentFrame.index >= 8 &&
                             enmy.anims.currentFrame.index <= 10){
-                                if(enmy.flipX === true){enmy.setVelocityX(-100)}
-                                if(enmy.flipX === false){enmy.setVelocityX(100)}   
+                                enmy.setVelocityX(enmy.flipX ? -100 : 100);
                                 enmy.setVelocityY(250)
                                 enmy.setBounce(0.5,0.5)
                         }
@@ -3520,8 +3480,7 @@ if(enmy.data.list.type != 'box'){
         setAnimListener(enmy, 'expulse', ()=>{
             if(animsName2 === enmy.anims.currentAnim.key){
                 if(enmy.anims.currentFrame.index <= 3){
-                    if(enmy.flipX === true){enmy.setVelocityX(0)}
-                    if(enmy.flipX === false){enmy.setVelocityX(0)}  
+                    enmy.setVelocityX(0);
                     enmy.setVelocityY(-100)
                 }
                 if(enmy.anims.currentFrame.index >= 6){
@@ -3542,8 +3501,7 @@ if(enmy.data.list.type != 'box'){
             setAnimListener(enmy, 'knockbackEject3', ()=>{
                 if(animsName2 === enmy.anims.currentAnim.key){
                     if(enmy.anims.currentFrame.index <= 3){
-                        if(enmy.flipX === true){enmy.setVelocityX(-200)}
-                        if(enmy.flipX === false){enmy.setVelocityX(+200)}  
+                        enmy.setVelocityX(enmy.flipX ? -200 : +200);
                         enmy.setVelocityY(-100)
                         enmy.data.list.CounterMove = 77;
 
@@ -3574,8 +3532,7 @@ function enemyDie(enmyOne){
             if(animsName === enmyOne.anims.currentAnim.key){
                 if(enmyOne.anims.currentFrame.index <= 3 &&
                     enmyOne.data.list.type != 'box'){
-                    if(enmyOne.flipX === true){enmyOne.setVelocityX(-75)}
-                    if(enmyOne.flipX === false){enmyOne.setVelocityX(75)}
+                    enmyOne.setVelocityX(enmyOne.flipX ? -75 : 75);
                 }
                 if(enmyOne.anims.currentFrame.index >= 6){
                     if(enmyOne.body.velocity.y !=0){
