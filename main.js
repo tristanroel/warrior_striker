@@ -140,6 +140,7 @@ var AlphabetCount = 1;
 var NameValueArray;
 var EnterNameIsFinish;
 var gameIsFinish;
+var gameOverStartTime = null;   // moment (ms) où le game over a commencé, null tant que le joueur est en vie
 
 function preload(){
 ////////////////////////////////////////////////////// LOADING
@@ -229,6 +230,7 @@ function create(){
     NameValueArray = [];
     EnterNameIsFinish = false;
     gameIsFinish = false;
+    gameOverStartTime = null;
     messageFunTextList = ['pouet','Good!', 'Nice!','Yes!','Great!','Cool!','Perfect!','Graceful!','Nicely Done! ','Impressive!','Remarkable!','Powerful!','Very Nice!!','Excellent!!','Slice!!','RAGE MODE !','Good Job!','Well-Done!','Crush!!','Super!','Spreads!','Really Good!!','Nice Trick!!','Ruthless!','','Nice Butchery!!','YES!!','Technical!','Killings!!','Execution!!','Excessive!!','PrettyDanceStep!!','"Baked-Ham"','FATALITY!!!','Continue?','Rhythmic!!','Nice Synthesis!!','Fatal Sequence!!!','OVERDRIVE!!!','High Velocity!!','Dithirambic!!','You Are Scary!!','Well!!','Right!!','Without Respite!','Tenseiken Slash!!','Finish Them!!','DESTRUCTOR-MODE','Relentless!!','In Mind!!','INSANE!!','Merciless!!!','WhatAreYourLimits!?','BELLISSIMO!!','Tasty!!!!','Still COOL!!','DRY!!','Hard!!!','Impressed!!!','Don\'t Cry Baby!!','','GRANDIOSE!!!','SunlightYellowOverdrive!!','EXPLOSIVE!','DestroyYourEnemies!!','Very Cool!','FeedsYourBladeWithBlood!','Bullying!!!','Too Fast!!','I can\'t Follow!!','Nice Try!!','Easy to Break!','Emotional Damage!!','BURNING!!','Very Well!','Obliterate!!!','Grinding!!','Blade Infusion!!!','Splash!!','Quarter Circle!!','Divide!!','BreezeFromTheAir!!','splits!','Angry Kid!!','BROKEN!!','Without Limit!','UNBELIEVABLE!!','Enraged!!','Delicately!','Strike!','Famous!!','Magic!!','Very Good!','For Honor!!','Deadly Dance!!!','Heroic Madness!!!','Last Breath!!','Twisted Barrel!!','Unlimited!!','Wind Dance!!!','Slash!!','Iron Wall!!','Great Performance!','SUCCESS!!!','Cutting Edge!!','Brilliant!!','Human Blade!!!','Audacious!','Sharpness!!!','SHRED!!','Fatal Blow!!! ','LETHAL!','Quick Destruction!','BURNING!!','Synchronized!!','Pungent!','SPICY!','Efficient!!','Okey!!','COMBO-BREAKER!!!','Deadly!!!','Lethal Shot!!!','SERIOUS SEQUENCE!','You Got It, Baby?!!','Effective!!','CLEAN!!','it\'s not possible!?','OUGISHIPUKOGETSUSAN!','Fast Fury!!!','INTENSE!!','Sword Master!!','Destroy Them All!!','Slices The Universe!!','WAOUH!!!','Rapid Anger','Incredible!!','Marvelous!!','Oh My God!','OneTooMany?!','Unthinkable!!','OWN!!','Gracious!!','MAD!!','Powerful!!','STRONG!!','Fast Combo!!!','HowAreYouToday?','Dance Of Death!!','KILL THEM ALL!!','MASSACRE!!','Beautifull!!','No Time To Die !!!','For Glory!!!','Sensational!!','OK!!!','WonderFull!!!','Gorgeous!','NO MERCY','Excellent!!!','Mesmerizing!!','Quick And Efficient!','HEAVY!!','CumberSome!!!','BERSERKER!!','Crazed!!','Fabulous!!','So Bulky!','Overwhelming!!','OVERKILL!!!','In Trance State!','BIG FLOW!!','High-intensity!!!','Invincible!!','Overly Strong!!!','Amazing!!!','OverPowering!','Hypnotic!!','Stupefying!!','You\'re a GOD!!','Beyond the Limits!', 'CRAZY!!!', 'IMPOSSIBLE!!!','Take My Virginity!!','DIVINE !!','You\'re a MONSTER!!']
     Alphabet = ['end','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','',' Confirm'];
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2163,103 +2165,64 @@ function update(time, delta){
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //console.log(GameOver);
 
-    if(player.data.list.health <= 0 || gameIsFinish){                                                              //Player Die 
+    if(player.data.list.health <= 0 || gameIsFinish){                                                              //Player Die
 
-        themeSong.stop();
+        // Exécuté UNE SEULE FOIS au moment de la mort (avant : à chaque frame, ce qui empilait
+        // un écouteur 'animationcomplete' et un setTimeout de 5 s par frame).
+        if(gameOverStartTime === null){
+            gameOverStartTime = time;
+            themeSong.stop();
+
+            if(!gameIsFinish){
+                player.once('animationcomplete', ()=>{                                       // GAME OVER
+                    AlphabetCount = 1;
+                    this.anims.pauseAll();
+                    GameOver = true;
+                    gameoverSong.play();
+                });
+            }
+        }
 
         if(gameIsFinish){
             this.anims.pauseAll();
             GameOver = true;
-            //gameoverSong.play();
-            //gameOverText.setDepth(3);
         }else{
             player.anims.play('knockBack', true);
             counterMovePlayer = 999;
             player.data.list.health = 0;
-            
-            player.on('animationcomplete', ()=>{                                             // GAME OVER
-                    AlphabetCount = 1;
-                    console.log('hola senor')
-                    this.anims.pauseAll();
-                    GameOver = true;
-                    gameoverSong.play();
-                    //gameOverText.setDepth(3);
-                    
-            });
         }
-        setTimeout(()=>{
+
+        // Après 5 s : écran de fin, sauvegarde du record, et attente de l'attaque pour recommencer
+        if(time - gameOverStartTime >= 5000){
             touchesAttack.enabled = true;
-            
-            // if(touchesAttack._justDown === true  && GameOver === true                             // Restart Game
-            // || theGamePad.X && GameOver === true){
 
-            //if(touchesAttack._justDown === true  || theGamePad.X){
-                if(GameOver === true){
-                    //if(Score < personalBest){
-                    gameOverText.setDepth(3);
+            if(GameOver === true){
+                gameOverText.setDepth(3);
 
-                    if(gameIsFinish){
-                        controlHelp.setFrame(20);
-                    }else{
-                        controlHelp.setFrame(15);
-                        //gameoverSong.play();
-                    }
-                        //EnterNameIsFinish = true;
-                        //console.log(Score + personalBest);
-                        NameText.setVisible(false);
-
-                    // if(EnterNameIsFinish){ // === true
-                        
-                         if(Score > personalBest){
-                             localStorage.setItem('score', Score)
-                    //         var tagName = localStorage.getItem('name');
-                             var newBestScore = Score;
-                    //         console.log(Score + personalBest);
-                    //         if(tagName.length < 10){
-                    //             var number = Math.abs(tagName.length - 10);
-                    //             console.log(number);
-                    //             var space = '_';
-                    //             for(let i = 0; i < number; i++){
-                    //                 tagName = tagName + space;
-                    //                 console.log(tagName);
-                    //                 if(tagName.length === 10){
-
-                    //                     this.registry.destroy(); //destroy registry
-                    //                     this.events.off(); // disable all active events
-                    //                     this.scene.start(); // restart current scene
-                    //                     gameoverSong.stop();
-                    //                     spawnCounter = 0;
-                    //                     Score = 0;
-                    //                     GameOver = false;
-                    //                     this.anims.resumeAll();
-                    //                     counterMovePlayer = 0;
-                    //                     console.log(Score + personalBest);
-                    //                     uploadScore(tagName, newBestScore);
-                    //                     break;
-                    //                 }
-                    //             }
-                            }
-                    //     }else{
-                            if(touchesAttack._justDown === true  || theGamePad.X){
-                                this.registry.destroy(); //destroy registry
-                                            this.events.off(); // disable all active events
-                                            this.scene.start(); // restart current scene
-                                            gameoverSong.stop();
-                                            spawnCounter = 0;
-                                            Score = 0;
-                                            GameOver = false;
-                                            this.anims.resumeAll();
-                                            counterMovePlayer = 0;
-                                            console.log(Score + personalBest);
-                                            uploadScore(tagName, newBestScore);
-                            }
-                                        
-                        // }
-
-                    // }
+                if(gameIsFinish){
+                    controlHelp.setFrame(20);
+                }else{
+                    controlHelp.setFrame(15);
                 }
-                // }
-            },5000)
+                NameText.setVisible(false);
+
+                if(Score > personalBest){
+                    localStorage.setItem('score', Score)
+                }
+
+                if(touchesAttack._justDown === true  || theGamePad.X){                       // Restart Game
+                    this.registry.destroy(); //destroy registry
+                    this.events.off(); // disable all active events
+                    this.scene.start(); // restart current scene
+                    gameoverSong.stop();
+                    spawnCounter = 0;
+                    Score = 0;
+                    GameOver = false;
+                    this.anims.resumeAll();
+                    counterMovePlayer = 0;
+                }
+            }
+        }
     }
    
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
