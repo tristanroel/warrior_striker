@@ -1881,7 +1881,7 @@ function update(time, delta){
     NameText.setText(''+ NameValueArray.toString().replaceAll(',', '') + Alphabet[AlphabetCount]);                                                       // maj combo
     this.physics.moveToObject(spawnDetector, player, 700, 40);                                           // spawnDetector position
 
-    if(comboValue > messageFunTextList.length){
+    if(comboValue >= messageFunTextList.length){
         funText.setText('GOD MODE !!!');
     }else{
         funText.setText(''+ messageFunTextList[comboValue]);
@@ -2246,7 +2246,8 @@ function update(time, delta){
     //this.physics.moveToObject(spawnDetector, player, 200,10);                                           // spawnDetector position
 
             }
-        else if (player.setVelocityX(0)){                                                               //idle
+        else {                                                                                          //idle
+                player.setVelocityX(0);
                 if(playerInGround === true && counterMovePlayer === 0){
                     player.anims.play('idle', true);
                     player.setGravityY(0);
@@ -2325,15 +2326,13 @@ function update(time, delta){
                 if(countTest === 2){attackComboThree();}
                 if(counterMovePlayer === 1){attackComboOne();}
                 else if(counterMovePlayer >= 2){attackComboTwo();}
-                else if(counterMovePlayer === 1){attackJump();}
                 if(counterMovePlayer >= 999){
                     
                     if(NameValueArray.includes('end')){
                         NameValueArray.pop();
                         UserName = NameValueArray.toString().replaceAll(',', '')
                         localStorage.setItem('name', UserName);
-                        NameValueArray[0] = UserName;
-                        NameValueArray = NameValueArray.shift();
+                        NameValueArray = [UserName];
                         // AlphabetCount = 27;
                         //console.log(AlphabetCount);
                         EnterNameIsFinish = true;
@@ -3115,7 +3114,7 @@ function createSlashGuard(){
     
     //slash.setScale(2);
     slash.setData('name', 'slash');
-    enemyone.setSize(5, 5);
+    slash.setSize(5, 5);
     slash.on('animationcomplete', ()=>{
         slash.destroy();
         PlayerTouchEnemy = false
@@ -3495,16 +3494,9 @@ function enemyAttackTwo(enemyone){
             }
             if(enemyone.anims.currentFrame.index === 15 ){
                 cameraPlayer.shakeEffect.intensity.x = 0.001
-                    cameraPlayer.shakeEffect.intensity.y = 0.001
-                    cameraPlayer.shakeEffect.duration = 200
-                    cameraPlayer.shakeEffect.isRunning = true
-                    
-                    //console.log(cameraPlayer.shakeEffect);cameraPlayer.shakeEffect.intensity.x = 0.001
-                    cameraPlayer.shakeEffect.intensity.y = 0.001
-                    cameraPlayer.shakeEffect.duration = 200
-                    cameraPlayer.shakeEffect.isRunning = true
-                    
-                    //console.log(cameraPlayer.shakeEffect);
+                cameraPlayer.shakeEffect.intensity.y = 0.001
+                cameraPlayer.shakeEffect.duration = 200
+                cameraPlayer.shakeEffect.isRunning = true
             }
             if(enemyone.anims.currentFrame.index >= 22 ){ 
                 enemyone.data.list.CounterMove = 0 
