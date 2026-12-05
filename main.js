@@ -594,8 +594,9 @@ function create(){
         });
 
         this.physics.add.collider(ResetTile, player, function(theplayer, reset){   // collision reset et joueur 
-            hittableObject.children.entries.length = 0
-            //console.log(hittableObject);
+            // Détruit vraiment les ennemis restants (avant : la liste était juste vidée, et les
+            // sprites restaient affichés avec leur corps physique, sans IA ni collisions)
+            hittableObject.clear(true, true);
             resetBlockCounter ++
             console.log(resetBlockCounter);
             reset.collideDown = false
@@ -690,7 +691,13 @@ function create(){
             emitter.y.propertyValue = spawnY
 
             if(resetBlockCounter < 4){
-                Item.children.entries.length = 0;
+                // Détruit l'ancien marchand (avant : toute la liste Item était vidée sans rien
+                // détruire, et les sceaux non ramassés restaient affichés mais impossibles à prendre)
+                Item.getChildren().slice().forEach(function(oldItem){
+                    if(oldItem.data.list.id === 2){
+                        oldItem.destroy();
+                    }
+                });
                 var clover = Item.create(spawnX,spawnY-14,'merchant',0,true);
                 clover.setScale(2);
                 clover.flipX = true
@@ -2111,35 +2118,22 @@ function update(time, delta){
                     // Delete arrow for the crossbow enemy
                     if(currentEnemy.data.list.type == "CrossBow")
                     {
-                        // console.log(currentEnemy.data.list.id_arrow);
-                        // console.log(Arrow.children.entries[i].data.list.id);
-                        //console.log(Arrow);
-
-                        // var currentArrow = null;
-
-                        // for(var i = 0; i < Arrow.children.entries.length; i++)
-                        // {
-                        //     if(currentEnemy.data.list.id_arrow == Arrow.children.entries[i].data.list.id)
-                        //     {
-                        //         currentArrow = Arrow.children.entries[i]; // Arrow found
-                        //         // break;
-                        //     }
-                        // }
-
-                        // if(currentArrow != null)
-                        // {
-                        //     Phaser.Utils.Array.RemoveAt(Arrow.children.entries, i);
-                        //     currentArrow.destroy()
-                        // }
-                            //  Phaser.Utils.Array.RemoveAt(Arrow.children.entries, 0);
-                            //  Arrow.children.entries[0].destroy();
-                            destroyObject(Arrow.children.entries, 0)
-                        
+                        // On détruit la flèche créée avec CET arbalétrier (même id).
+                        // Avant : la 1re flèche de la liste était juste retirée de la liste sans être
+                        // détruite, et restait affichée sans plus jamais toucher personne.
+                        var enemyId = currentEnemy.data.list.id;
+                        var ownArrow = Arrow.getChildren().find(function(arrow){
+                            return arrow.data.list.id === enemyId;
+                        });
+                        if(ownArrow !== undefined){
+                            ownArrow.destroy();
+                        }
                     }
 
-                    // Delete enemy
-                    Phaser.Utils.Array.RemoveAt(hittableObject.children.entries, i);
-                    currentEnemy.destroy()
+                    // Delete enemy : destroy() le retire aussi du groupe hittableObject.
+                    // i-- pour ne pas sauter l'ennemi suivant, qui prend sa place dans la liste.
+                    currentEnemy.destroy();
+                    i--;
                 }
         }
     }
@@ -3800,12 +3794,6 @@ function knockBox(enmy){
     });
 
 }
-function destroyObject(Object){ //Test
-    // Phaser.Utils.Array.RemoveAt(Arrow.children.entries, 0);
-    Phaser.Utils.Array.RemoveAt(Object);
-    // Object.destroy();
-   //console.log(Object);
-}
 
 function setCombo(){
 if(comboValue >= 3 && comboValue <= 4){
@@ -3844,7 +3832,7 @@ return comboValue = 0
 }
 function dealEvent(){
     if(Score >= 1000){
-        var merchant = Item.children.entries[0].body
+        var merchant = Item.getChildren().find(function(item){ return item.data.list.id === 2; }).body
         merchant.checkCollision.none = true;
         Score = Score - 1000;
         var clover = Item.create(merchant.x + 200,merchant.y + 65,'seal',23,true);
