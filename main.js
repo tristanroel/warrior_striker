@@ -1,8 +1,8 @@
 var configuration = {
     type: Phaser.AUTO,
     pixelArt : true,
-    width : 3000,
-    height : 1780,
+    width : 1500,   // résolution interne (avant 3000x1780 avec zoom x4 : 4x plus de pixels pour le même rendu)
+    height : 890,
     backgroundColor : '#FFFFFF',
     input : {
         gamepad : true
@@ -228,7 +228,7 @@ function create(){
 
    /// OBJECT
     //skyBg = this.add.tileSprite(1500, 800, 404, 482, 'sky').setScale(2); //image ciel
-    skyBg = this.add.tileSprite(1500,900,501,318,'controlHelp', 13, true).setScale(1.5);    // controlHelp
+    skyBg = this.add.tileSprite(750,455,501,318,'controlHelp', 13, true).setScale(1.5);    // controlHelp
 
     skyBg.setScrollFactor(0,0)
    
@@ -309,31 +309,31 @@ function create(){
 
     ////////////////////////////////////////////////////////////////////
 
-    healthBar = this.add.rectangle(1205,685,120,10,0xB14F37);                                   //healthbar
+    healthBar = this.add.rectangle(455,240,120,10,0xB14F37);                                   //healthbar
     healthBar.setScrollFactor(0,0);
     healthBar.setDepth(2);
 
-    specialBar = this.add.rectangle(1205,705,120,10,0xFDCA7F);                               //specialbar
+    specialBar = this.add.rectangle(455,260,120,10,0xFDCA7F);                               //specialbar
     specialBar.setScrollFactor(0,0);
     specialBar.setDepth(2);
 
-    healthBarBoss = this.add.rectangle(1495,1075,600,20,0xB14F37);                              //healthbarBoss
+    healthBarBoss = this.add.rectangle(745,630,600,20,0xB14F37);                              //healthbarBoss
     // var healthBarBoss = new Phaser.GameObjects.Rectangle(this,1495,1075,600,20,0xB14F37);    
     healthBarBoss.setScrollFactor(0,0);
     healthBarBoss.setStrokeStyle(8, 0xFFFFFF)
     healthBarBoss.setDepth(2);
     healthBarBoss.setVisible(false);
 
-    var heabar = this.add.image(1215,685,'spebar',1).setScale(2).setDepth(2);
+    var heabar = this.add.image(465,240,'spebar',1).setScale(2).setDepth(2);
     heabar.setScrollFactor(0,0);
 
-    var spebar = this.add.image(1215,705,'spebar',0).setScale(2).setDepth(2);
+    var spebar = this.add.image(465,260,'spebar',0).setScale(2).setDepth(2);
     spebar.setScrollFactor(0,0);
 
-    var sealbar = this.add.image(1385,685,'spebar',2).setScale(2).setDepth(2);
+    var sealbar = this.add.image(635,240,'spebar',2).setScale(2).setDepth(2);
     sealbar.setScrollFactor(0,0);
 
-    var itembar = this.add.image(1385,705,'spebar',11).setScale(2).setDepth(2);
+    var itembar = this.add.image(635,260,'spebar',11).setScale(2).setDepth(2);
     itembar.setScrollFactor(0,0);
     
 
@@ -355,11 +355,11 @@ function create(){
     // seal.body.setSize(25, 58) 
     // seal.body.allowGravity = false;
     
-    rageCloud = this.add.sprite(1490,880,'seal').setScale(2)
+    rageCloud = this.add.sprite(740,435,'seal').setScale(2)
     rageCloud.setScrollFactor(0,0);
     rageCloud.setDepth(1);
 
-    oldfilter = this.add.sprite(1500,850,'controlHelp',22, true).setScale(1.5).setDepth(3);
+    oldfilter = this.add.sprite(750,405,'controlHelp',22, true).setScale(1.5).setDepth(3);
     oldfilter.setScrollFactor(0,0);
     oldfilter.alpha = 0.05
     //console.log(oldfilter);
@@ -395,7 +395,7 @@ function create(){
 
     hittableObject = this.physics.add.group({immovable: true})                          // enemy and other...
 
-    controlHelp = this.add.sprite(1500,885,'controlHelp').setScale(1.5).setDepth(2);    // controlHelp
+    controlHelp = this.add.sprite(750,440,'controlHelp').setScale(1.5).setDepth(2);    // controlHelp
     controlHelp.setScrollFactor(0,0);
 
 
@@ -410,7 +410,7 @@ function create(){
     player.setData('Potion', false);
     player.body.checkCollision.up = false;
     
-    DestroyArrow = this.add.sprite(1600,850,'seal',15).setScale(2);                      // Destroy Arrow
+    DestroyArrow = this.add.sprite(850,405,'seal',15).setScale(2);                      // Destroy Arrow
     DestroyArrow.setScrollFactor(0,0);
     SlashEnemy = this.add.sprite(1600,850,'seal').setScale(0.8);;                      // SlashEnemy
 
@@ -433,13 +433,13 @@ function create(){
 
     // TEXT
 
-    text = this.add.text(1145,1095, 'version : O.51 | 24.12.22     t.roel' , {fontFamily : 'PixelFont'}).setScrollFactor(0,0);
-    personalBestText = this.add.text(1480,672,'YOUR BEST : 0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
-    scoreText = this.add.text(1710,672, 'SCORE : 0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
-    gameOverText = this.add.text(1432,975, '', { fontFamily : 'PixelFont', fontSize : '40px'}).setScrollFactor(0,0);
-    comboText = this.add.text(1600,740,'COMBO X0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
-    funText = this.add.text(1600,760,'',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
-    NameText = this.add.text(1313,895,'',{ fontFamily : 'PixelFont', fontSize : '50px', color: '#3d3d3d'}).setScrollFactor(0,0);
+    text = this.add.text(395,650, 'version : O.51 | 24.12.22     t.roel' , {fontFamily : 'PixelFont'}).setScrollFactor(0,0);
+    personalBestText = this.add.text(730,227,'YOUR BEST : 0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
+    scoreText = this.add.text(960,227, 'SCORE : 0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
+    gameOverText = this.add.text(682,530, '', { fontFamily : 'PixelFont', fontSize : '40px'}).setScrollFactor(0,0);
+    comboText = this.add.text(850,295,'COMBO X0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
+    funText = this.add.text(850,315,'',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
+    NameText = this.add.text(563,450,'',{ fontFamily : 'PixelFont', fontSize : '50px', color: '#3d3d3d'}).setScrollFactor(0,0);
     // HighScoreText = this.add.text(1176,675,'',{ fontFamily : 'PixelFont', fontSize : '15px'}).setScrollFactor(0,0);
     //HighScoreText = this.add.bitmapText(1176, 675, { fontFamily : 'PixelFont', fontSize : '15px'}, 'Phaser 3\nBitmap Text\nOrigin and Scale', 48, 1);
     gameOverText.setDepth(-2);
@@ -455,7 +455,7 @@ function create(){
     
     // CAMERA
 
-    cameraPlayer = this.cameras.main.startFollow(player).setZoom(4);
+    cameraPlayer = this.cameras.main.startFollow(player).setZoom(2);
  
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -464,11 +464,11 @@ function create(){
     this.physics.add.collider(colideATK, Arrow, function(atk,arrow){
         // DestroyArrow.setY(player.y);
         if(player.flipX === true){
-            DestroyArrow.setX(1400)
+            DestroyArrow.setX(650)
             DestroyArrow.flipX = true
         }
         if(player.flipX === false){
-            DestroyArrow.setX(1600)
+            DestroyArrow.setX(850)
             DestroyArrow.flipX = false
         }
         DestroyArrow.anims.play('breackArrow', true);
