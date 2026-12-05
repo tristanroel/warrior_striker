@@ -707,14 +707,16 @@ function create(){
         startGameEvent()
     });
 
-    // DEBUG (test) : touche 0 -> téléporte le joueur dans l'arène, devant le boss.
+    // DEBUG (test) : touche 0 -> téléporte le joueur juste avant l'entrée de l'arène du boss.
     // Le boss apparaît sur le spawner ItemOne de la tuile (577, 26), seulement si resetBlockCounter >= 5.
+    // On met le compteur à 4 : le bloc reset de l'entrée (tuile 563, 24) le fait passer à 5,
+    // comme dans une partie normale, puis le boss apparaît quand on avance dans l'arène.
     var teleportToBoss = function(){
         if(theBossIsHere || GameOver){ return; }           // évite de détruire le boss déjà présent
         if(startGame){ startGameEvent(); }                  // depuis l'écran titre : lance la partie
         hittableObject.clear(true, true);                   // comme en passant un bloc reset
-        resetBlockCounter = 5;
-        player.setPosition(41000, 1900);
+        resetBlockCounter = 4;
+        player.setPosition(40100, 1790);
         player.setVelocity(0, 0);
         spawnDetector.body.position.x = player.x - 390;
         spawnDetector.body.position.y = player.y - 240;
