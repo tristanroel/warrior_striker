@@ -246,67 +246,36 @@ function create(){
     const map = this.make.tilemap({ key : 'tiles'})                                                    // TILED level
     const tileset = map.addTilesetImage('map','forest');
 
-    const ClimbTile = map.createLayer('VerticalClimb', tileset, -200, 0)
-    const ResetTile = map.createLayer('Reset', tileset, -200, 0)
-    const DieTile = map.createLayer('DieTiles', tileset, -200, 0)
-    const Spawner = map.createLayer('Spawners', tileset, -200, 0)
-    const SpawnerCrossBow = map.createLayer('SpawnersCrossBow', tileset, -200, 0)
-    const SpawnerAssassin = map.createLayer('SpawnersAssassin', tileset, -200, 0)
-    const SpawnerSpearMan = map.createLayer('SpawnersSpearMan', tileset, -200, 0)
-    const SpawnerPoleAxe = map.createLayer('SpawnersPoleAxe', tileset, -200, 0)
-    const SpawnerRunMan = map.createLayer('SpawnersRunMan', tileset, -200, 0)
-    const SpawnerBox = map.createLayer('SpawnersBox', tileset, -200, 0)
-    const SpawnerItemOne = map.createLayer('ItemOne', tileset, -200, 0)
-    const SpawnerItemTwo = map.createLayer('ItemTwo', tileset, -200, 0)
-    const BackGround = map.createLayer('Fond', tileset, -200, 0)
-    const newPlatform = map.createLayer('Ground', tileset, -200, 0)
-    CrossPlatform = map.createLayer('CrossGround', tileset, -200, 0)
-    const Decor = map.createLayer('Decors', tileset, -200, 0)
-    
+    // Tous les calques sont décalés de -200 px et agrandis x2.
+    // collides : les tuiles marquées 'collides' dans Tiled bloquent / déclenchent les colliders
+    // visible  : les calques techniques (spawners, escalade) sont cachés
+    var createLevelLayer = function(name, collides, visible){
+        var layer = map.createLayer(name, tileset, -200, 0);
+        if(collides){ layer.setCollisionByProperty({collides : true}); }
+        layer.setScale(2);
+        layer.setVisible(visible);
+        return layer;
+    };
+
+    // L'ordre de création = l'ordre d'affichage (du fond vers l'avant)
+    const ClimbTile       = createLevelLayer('VerticalClimb',    true,  false);
+    const ResetTile       = createLevelLayer('Reset',            true,  true);
+    const DieTile         = createLevelLayer('DieTiles',         true,  true);
+    const Spawner         = createLevelLayer('Spawners',         true,  false);
+    const SpawnerCrossBow = createLevelLayer('SpawnersCrossBow', true,  false);
+    const SpawnerAssassin = createLevelLayer('SpawnersAssassin', true,  false);
+    const SpawnerSpearMan = createLevelLayer('SpawnersSpearMan', true,  false);
+    const SpawnerPoleAxe  = createLevelLayer('SpawnersPoleAxe',  true,  false);
+    const SpawnerRunMan   = createLevelLayer('SpawnersRunMan',   true,  false);
+    const SpawnerBox      = createLevelLayer('SpawnersBox',      true,  false);
+    const SpawnerItemOne  = createLevelLayer('ItemOne',          true,  false);
+    const SpawnerItemTwo  = createLevelLayer('ItemTwo',          true,  false);
+    createLevelLayer('Fond', false, true);
+    const newPlatform     = createLevelLayer('Ground',           true,  true);
+    CrossPlatform         = createLevelLayer('CrossGround',      true,  true);
+    createLevelLayer('Decors', false, true).setDepth(1);
+
     this.sys.animatedTiles.init(map);
-
-    ClimbTile.setCollisionByProperty({collides : true})
-    ResetTile.setCollisionByProperty({collides : true})
-    DieTile.setCollisionByProperty({collides : true})
-    Spawner.setCollisionByProperty({collides : true})
-    SpawnerCrossBow.setCollisionByProperty({collides : true})
-    SpawnerAssassin.setCollisionByProperty({collides : true})
-    SpawnerSpearMan.setCollisionByProperty({collides : true})
-    SpawnerPoleAxe.setCollisionByProperty({collides : true})
-    SpawnerRunMan.setCollisionByProperty({collides : true})
-    SpawnerBox.setCollisionByProperty({collides : true})
-    SpawnerItemOne.setCollisionByProperty({collides : true})
-    SpawnerItemTwo.setCollisionByProperty({collides : true})
-    newPlatform.setCollisionByProperty({collides : true})
-    CrossPlatform.setCollisionByProperty({collides : true})
-
-    ClimbTile.setScale(2);
-    ClimbTile.setVisible(false);
-    ResetTile.setScale(2);
-    DieTile.setScale(2);
-    Spawner.setScale(2);
-    SpawnerCrossBow.setScale(2);
-    SpawnerAssassin.setScale(2);
-    SpawnerSpearMan.setScale(2);
-    SpawnerPoleAxe.setScale(2);
-    SpawnerRunMan.setScale(2);
-    SpawnerBox.setScale(2);
-    SpawnerItemOne.setScale(2);
-    SpawnerItemTwo.setScale(2);
-    Spawner.setVisible(false); //
-    SpawnerCrossBow.setVisible(false); //
-    SpawnerAssassin.setVisible(false); //
-    SpawnerSpearMan.setVisible(false); //
-    SpawnerPoleAxe.setVisible(false); //
-    SpawnerRunMan.setVisible(false); //
-    SpawnerBox.setVisible(false); //
-    SpawnerItemOne.setVisible(false); //
-    SpawnerItemTwo.setVisible(false); //
-    BackGround.setScale(2);
-    newPlatform.setScale(2);
-    CrossPlatform.setScale(2);
-    Decor.setScale(2);
-    Decor.setDepth(1);
     
     CrossPlatform.faceLeft = false;
     CrossPlatform.faceRight = false;
@@ -586,8 +555,8 @@ function create(){
             reset.collideRight = false
             reset.collideUp = false
         });
-        this.physics.add.collider(SpawnerCrossBow, spawnDetector, function(detector, spawn){    // spawn crossBow
-            //console.log(spawn);
+        // Un spawner ne sert qu'une fois : on désactive sa tuile, puis on recale le détecteur sur le joueur
+        var consumeSpawner = function(detector, spawn){
             spawn.collideDown = false
             spawn.collideLeft = false
             spawn.collideRight = false
@@ -596,79 +565,30 @@ function create(){
 
             detector.body.position.x = player.body.position.x - 390
             detector.body.position.y = player.body.position.y - 240
-            createEnemies(spawn,'CrossBow',false);
-        });
-        this.physics.add.collider(SpawnerAssassin, spawnDetector, function(detector, spawn){    // spawn crossBow
-            //console.log(spawn);
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-            spawnCounter ++;
+        };
 
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
-            createEnemies(spawn,'Assassin',false);
-        });
-        this.physics.add.collider(SpawnerSpearMan, spawnDetector, function(detector, spawn){    // spawn crossBow
-           // console.log(spawn);
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-            spawnCounter ++;
+        // Spawners d'ennemis : un calque Tiled par type d'ennemi
+        [
+            [Spawner,         'Enemy1'],
+            [SpawnerCrossBow, 'CrossBow'],
+            [SpawnerAssassin, 'Assassin'],
+            [SpawnerSpearMan, 'SpearMan'],
+            [SpawnerPoleAxe,  'PoleAxe'],
+            [SpawnerRunMan,   'RunMan'],
+            [SpawnerBox,      'box'],
+        ].forEach(function(entry){
+            var layer = entry[0];
+            var enemyType = entry[1];
+            this.physics.add.collider(layer, spawnDetector, function(detector, spawn){
+                consumeSpawner(detector, spawn);
+                createEnemies(spawn, enemyType, false);
+            });
+        }, this);
 
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
-            createEnemies(spawn,'SpearMan',false);
-        });
-        this.physics.add.collider(SpawnerPoleAxe, spawnDetector, function(detector, spawn){    // spawn crossBow
-           // console.log(spawn);
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-            spawnCounter ++;
-
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
-            createEnemies(spawn,'PoleAxe',false);
-        });
-        this.physics.add.collider(SpawnerRunMan, spawnDetector, function(detector, spawn){    // spawn crossBow
-            //console.log(spawn);
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-            spawnCounter ++;
-
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
-            createEnemies(spawn,'RunMan',false);
-        });
-        this.physics.add.collider(SpawnerBox, spawnDetector, function(detector, spawn){    // spawn crossBow
-            //console.log(spawn);
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-            spawnCounter ++;
-
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
-            createEnemies(spawn,'box',false);
-        });
-        this.physics.add.collider(SpawnerItemOne, spawnDetector, function(detector, spawn){    // spawn ItemOne
+        this.physics.add.collider(SpawnerItemOne, spawnDetector, function(detector, spawn){    // marchand, puis sceaux, puis boss
+            consumeSpawner(detector, spawn);
             let spawnX = (spawn.pixelX * 2)-200
             let spawnY = (spawn.pixelY * 2)+100
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-            spawnCounter ++;
-
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
             emitter.x.propertyValue = spawnX
             emitter.y.propertyValue = spawnY
 
@@ -698,50 +618,20 @@ function create(){
                 theBossIsHere = true;
                 healthBarBoss.setVisible(true);
             }
-            //else if(resetBlockCounter === 1){
-            // }else{
-            //     var clover = Item.create(spawnX,spawnY,'seal',0,true);
-            //     clover.setScale(1.5);
-            //     clover.body.setSize(25, 25);
-            //     clover.setData('id',0);   
-            //     clover.anims.play('clover',true);
-            // }
         });
-        this.physics.add.collider(SpawnerItemTwo, spawnDetector, function(detector, spawn){    // spawn ItemOne
+        this.physics.add.collider(SpawnerItemTwo, spawnDetector, function(detector, spawn){    // sceau à ramasser
+            consumeSpawner(detector, spawn);
             let spawnX = (spawn.pixelX * 2)-200
             let spawnY = (spawn.pixelY * 2)+100
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-            spawnCounter ++;
-
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
             emitter.x.propertyValue = spawnX
             emitter.y.propertyValue = spawnY
-            
+
             var seal = Item.create(spawnX,spawnY,'seal',0,true);
             seal.setScale(1.5);
             seal.body.setSize(25, 25);
-            seal.setData('id',1);   
+            seal.setData('id',1);
             seal.anims.play('sealflame',true)
         });
-        this.physics.add.collider(Spawner, spawnDetector, function(detector, spawn){    // spawn collider
-            
-            spawn.collideDown = false
-            spawn.collideLeft = false
-            spawn.collideRight = false
-            spawn.collideUp = false
-
-            spawnCounter ++;
-
-            detector.body.position.x = player.body.position.x - 390
-            detector.body.position.y = player.body.position.y - 240
-            
-            createEnemies(spawn,'Enemy1',false);
-           
-        })
 
         this.physics.add.overlap(hittableObject, CrossPlatform, function(enemy, pltfrm){     // collision entre attaque et boites 
             pltfrm.faceLeft = false;
