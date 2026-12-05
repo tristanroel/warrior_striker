@@ -908,10 +908,26 @@ function create(){
             console.log('item');
         } 
     });
-    this.input.keyboard.on('keydown-J', function (event) {     
-        theGamePad.X = false 
-        startGameEvent() 
+    this.input.keyboard.on('keydown-J', function (event) {
+        theGamePad.X = false
+        startGameEvent()
     });
+
+    // DEBUG (test) : touche 0 -> téléporte le joueur dans l'arène, devant le boss.
+    // Le boss apparaît sur le spawner ItemOne de la tuile (577, 26), seulement si resetBlockCounter >= 5.
+    var teleportToBoss = function(){
+        if(theBossIsHere || GameOver){ return; }           // évite de détruire le boss déjà présent
+        if(startGame){ startGameEvent(); }                  // depuis l'écran titre : lance la partie
+        hittableObject.clear(true, true);                   // comme en passant un bloc reset
+        resetBlockCounter = 5;
+        player.setPosition(41000, 1900);
+        player.setVelocity(0, 0);
+        spawnDetector.body.position.x = player.x - 390;
+        spawnDetector.body.position.y = player.y - 240;
+        console.log('DEBUG : téléportation devant le boss');
+    };
+    this.input.keyboard.on('keydown-ZERO', teleportToBoss);
+    this.input.keyboard.on('keydown-NUMPAD_ZERO', teleportToBoss);
 
     this.input.keyboard.on('keycombomatch', function(combo){ //verification du secialAtk entrée
 
