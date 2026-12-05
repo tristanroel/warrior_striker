@@ -10,8 +10,6 @@ var configuration = {
     scale:{
        mode : Phaser.Scale.FIT,
        autoCenter: true,
-    //    width : 720,
-    //    height : 420,
     },
     scene:{
         preload : preload,
@@ -50,12 +48,6 @@ var gamepadAttack; // : boolean
 /////////////////////////////////
 var gamePadCombo;
 
-// var TouchLeft;
-// var TouchRight;
-// var TouchUp;
-// var TouchDown;
-// var TouchJump;
-// var TouchAttack;
 
 var rageValue;
 
@@ -117,7 +109,6 @@ var spawnReActivator;
 var spawnCounter = 0;
 var CrossPlatform;
 
-// var spebar;
 var countTest = 0;
 
 //song
@@ -149,12 +140,10 @@ function preload(){
     this.load.audio('swordImpact2', ['assets/audio/swordImpact4.mp3']);
     this.load.audio('coinImpact', ['assets/audio/coinImpact.mp3']);
     this.load.audio('air', ['assets/audio/Air.mp3']);
-   //this.load.audio('ImpactEnemies', ['assets/audio/Poutchack.mp3']);
 
-    //this.load.scenePlugin('AnimatedTiles', 'https://raw.githubusercontent.com/nkholski/phaser-animated-tiles/master/dist/AnimatedTiles.js', 'animatedTiles', 'animatedTiles');   
     this.load.scenePlugin('AnimatedTiles', 'animatedTiles.js', 'animatedTiles', 'animatedTiles');   
     this.load.spritesheet('spebar', 'assets/Sprites/Spebar.png',{frameWidth : 74, frameHeight : 10});
-    
+
     this.load.image('forest', 'assets/levelOne/Decor2.png');
     this.load.tilemapTiledJSON('tiles', 'assets/levelOne/forest.json')
 
@@ -172,25 +161,11 @@ function preload(){
 function create(){
 
 
-    //	You can listen for each of these events from Phaser.Loader
-    //downloadScore();
     if(localStorage.getItem('score') === null){
         personalBest = 0;
     }else{
-   
-            // var tagName = localStorage.getItem('name');
-            // console.log(tagName + tagName.length);
-            // if(tagName.length < 10){
-            //     var number = Math.abs(tagName.length - 10);
-            //     console.log(number);
-            //     var space = '_';
-            //     for(let i = 0; i < number; i++){
-            //         tagName = tagName + space;
-            //         console.log(tagName);
-            //     }
-            //     uploadScore(tagName, personalBest);
-            // }
-        
+
+
         personalBest = localStorage.getItem('score');                                               //best score in localStorage
     }
 
@@ -225,24 +200,20 @@ function create(){
     coinImpact = this.sound.add('coinImpact',{volume: 0.9});
     swordImpact = this.sound.add('swordImpact',{volume: 0.04});
     swordImpact2 = this.sound.add('swordImpact2',{volume: 0.016});
-    //swordImpactEnemies = this.sound.add('ImpactEnemies',{volume: 0.24});
     swordAir = this.sound.add('air',{volume: 0.4});
     themeSong.loop = true ;
     gameoverSong.stop();
-    //themeSong.play();
-
 
 
    /// OBJECT
-    //skyBg = this.add.tileSprite(1500, 800, 404, 482, 'sky').setScale(2); //image ciel
     skyBg = this.add.tileSprite(750,455,501,318,'controlHelp', 13, true).setScale(1.5);    // controlHelp
 
     skyBg.setScrollFactor(0,0)
-   
+
     ////////////////////////////////////////////////////////////////////
 
     // LEVEL
-    
+
     const map = this.make.tilemap({ key : 'tiles'})                                                    // TILED level
     const tileset = map.addTilesetImage('map','forest');
 
@@ -276,7 +247,7 @@ function create(){
     createLevelLayer('Decors', false, true).setDepth(1);
 
     this.sys.animatedTiles.init(map);
-    
+
     CrossPlatform.faceLeft = false;
     CrossPlatform.faceRight = false;
     CrossPlatform.faceBottom = false;
@@ -294,7 +265,6 @@ function create(){
     specialBar.setDepth(2);
 
     healthBarBoss = this.add.rectangle(745,630,600,20,0xB14F37);                              //healthbarBoss
-    // var healthBarBoss = new Phaser.GameObjects.Rectangle(this,1495,1075,600,20,0xB14F37);    
     healthBarBoss.setScrollFactor(0,0);
     healthBarBoss.setStrokeStyle(8, 0xFFFFFF)
     healthBarBoss.setDepth(2);
@@ -311,25 +281,17 @@ function create(){
 
     var itembar = this.add.image(635,260,'spebar',11).setScale(2).setDepth(2);
     itembar.setScrollFactor(0,0);
-    
+
 
     Coin = this.physics.add.group({                                                     // Coin
-        //key :'piecette',
-        //setXY:{x: -400, y :30},
-        //visible : false,
     });
-    
 
 
     Arrow = this.physics.add.group({allowGravity : false})                              // Arrow 
 
     Item = this.physics.add.group({allowGravity : false})                              // Item 
-        
 
-    // seal = this.physics.add.sprite(4700,1100,'seal').setScale(2);
-    // seal.body.setSize(25, 58) 
-    // seal.body.allowGravity = false;
-    
+
     rageCloud = this.add.sprite(740,435,'seal').setScale(2)
     rageCloud.setScrollFactor(0,0);
     rageCloud.setDepth(1);
@@ -337,36 +299,19 @@ function create(){
     oldfilter = this.add.sprite(750,405,'controlHelp',22, true).setScale(1.5).setDepth(3);
     oldfilter.setScrollFactor(0,0);
     oldfilter.alpha = 0.05
-    //console.log(oldfilter);
     var particles = this.add.particles('hero', 212,true)
-    //particles.setScale(2);
     var emitter = particles.createEmitter({
         x : 0,
         y : -999,
         lifespan: 2000,
-        //gravityY: 1000,
         bounce: 0.9,
         scale: { start: 0.12, end: 0 },
-        //bounds: { x: 50, y: 0, w: 50, h: 0 },
-        //angle: { min: 225, max: 315 },
-        //speed: { min: 100, max: 300 },
         speed: 200 ,
-        //bounds: { x: 0, y: 100, w: 350, h: 200 },
-        //frequency: 1,
         blendMode: 'ADD',
         delay : 1,
-        
+
     });
     emitter.stop()
-    // emitter.active = false;
-    // AlphabetCount.tweens.add({
-    //     targets: graphics,
-    //     alpha: 0,
-    //     ease: 'Cubic.easeOut',  
-    //     duration: 500,
-    //     repeat: -1,
-    //     yoyo: true
-    //   });
 
     hittableObject = this.physics.add.group({immovable: true})                          // enemy and other...
 
@@ -384,7 +329,7 @@ function create(){
     player.setData('Eject', 0);
     player.setData('Potion', false);
     player.body.checkCollision.up = false;
-    
+
     DestroyArrow = this.add.sprite(850,405,'seal',15).setScale(2);                      // Destroy Arrow
     DestroyArrow.setScrollFactor(0,0);
     SlashEnemy = this.add.sprite(1600,850,'seal').setScale(0.8);;                      // SlashEnemy
@@ -400,7 +345,6 @@ function create(){
 
     spawnDetector = this.add.rectangle(820,100,780,420,0xB14F37);                      // Spawn Detector
     this.physics.add.existing(spawnDetector);
-    //spawnDetector.setData('Active', false)
     spawnDetector.setVisible(false)
     spawnDetector.body.allowGravity = false;
 
@@ -415,8 +359,6 @@ function create(){
     comboText = this.add.text(850,295,'COMBO X0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
     funText = this.add.text(850,315,'',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
     NameText = this.add.text(563,450,'',{ fontFamily : 'PixelFont', fontSize : '50px', color: '#3d3d3d'}).setScrollFactor(0,0);
-    // HighScoreText = this.add.text(1176,675,'',{ fontFamily : 'PixelFont', fontSize : '15px'}).setScrollFactor(0,0);
-    //HighScoreText = this.add.bitmapText(1176, 675, { fontFamily : 'PixelFont', fontSize : '15px'}, 'Phaser 3\nBitmap Text\nOrigin and Scale', 48, 1);
     gameOverText.setDepth(-2);
     text.setDepth(2);
     funText.setDepth(2);
@@ -427,17 +369,16 @@ function create(){
     NameText.setVisible(false);
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    
+
     // CAMERA
 
     cameraPlayer = this.cameras.main.startFollow(player).setZoom(2);
- 
+
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     // COLLISIONS
 
     this.physics.add.collider(colideATK, Arrow, function(atk,arrow){
-        // DestroyArrow.setY(player.y);
         if(player.flipX === true){
             DestroyArrow.setX(650)
             DestroyArrow.flipX = true
@@ -454,12 +395,10 @@ function create(){
         slashAtk.rotation = Phaser.Math.Between(0,2);
 
         arrow.setY(0)
-        //arrow.setX(player.x + 500)
 
     })
- 
+
     this.physics.add.overlap(Item, player, function(theplayer,item){
-        //console.log(item);
         emitter.active = true
         emitter.start()
         setTimeout(()=>{
@@ -485,7 +424,6 @@ function create(){
                 player.data.list.health = 10;
             setTimeout(()=>{item.destroy()},25000)
             }
-            //console.log(item.setFrame(9));
         }else{
             item.destroy();
         }
@@ -496,14 +434,12 @@ function create(){
 
             Score++;
             piepiece.destroy();
-            //console.log('Score : '+Score);
             })
 
         this.physics.add.collider(player, Arrow, function(plyr,arrw){           // collision Fleches + joueur
             arrw.setY(-999)
             arrw.setX(0)
             arrw.setVelocityY(0)
-            // console.log(plyr.data.list.Guard);
             if(plyr.data.list.Guard === true){
                 counterMovePlayer = 14
                 swordImpact2.play();
@@ -515,12 +451,11 @@ function create(){
                 plyr.data.list.health--;
             }
         })
-        
+
         this.physics.add.collider(Coin, newPlatform)
         this.physics.add.collider(Coin, CrossPlatform)
 
         this.physics.add.collider(player, newPlatform, function(plyr,pltfrm){       //collision player + platform tiles
-           // playerCanFall = true;
            player.data.list.Climb = false;
 
             if(pltfrm.faceLeft && plyr.body.velocity.y != 0|| 
@@ -638,7 +573,7 @@ function create(){
             pltfrm.faceBottom = false;
             pltfrm.faceUp = true;
         });
-        
+
         this.physics.add.collider(hittableObject, CrossPlatform, function(enemy,pltfrm){       //collision enemy + CrossPlatform tiles
         })
 
@@ -704,7 +639,6 @@ function create(){
             player,
             ClimbTile,
             function onOverlap(player, tile) {
-                //console.log("overlap", tile.x, tile.y);
                 if(player.data.list.Climb === true){
 
                     counterMovePlayer = 53
@@ -724,10 +658,8 @@ function create(){
 
         this.physics.add.collider(DieTile, hittableObject, function(enemy, die){
             enemy.data.list.health = 0;
-            //console.log(enemy);
         });
         this.physics.add.collider(DieTile, Coin, function(piepiece,die){
-            // console.log(piepiece);
             piepiece.destroy();
         });
 
@@ -735,24 +667,19 @@ function create(){
             plyr.data.list.health = 0;
 
             counterMovePlayer = 28;
-            //counterMovePlayer = 999;
-            //playerInGround = true;
 
-            //console.log(die.collides);
-            //die.collides = false;
-            //console.log(playerInGround);
         });
-        
-    
+
+
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////// 
 
     // ENTREES CLAVIER
-    
+
     leftkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q);
     rightkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
     upkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
     downkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
-    
+
     touchesAttack = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J); //attack
     touchesAttack.enabled = false;
     touchesGuard = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I); //Guard
@@ -768,7 +695,6 @@ function create(){
 
     var SpinningSlashR = this.input.keyboard.createCombo([74, 73 ], {resetOnMatch:true, maxKeyDelay:100}); 
     var SpinningSlashL = this.input.keyboard.createCombo([73, 74 ], {resetOnMatch:true, maxKeyDelay:100}); 
-    //var PickUpBox = this.input.keyboard.createCombo([83, 73], {resetOnMatch:true, maxKeyDelay:700}); 
     this.input.keyboard.on('keydown-K', function (event) {
         if(player.data.list.Potion === true){
             player.data.list.Potion = false;
@@ -807,7 +733,6 @@ function create(){
                         tornadoSlash();
                     }
                 }
-                // console.log('tsr');
             }
             if(combo.keyCodes == tornadoSlashLeft.keyCodes){
                 if(canShoryu === true){
@@ -816,49 +741,40 @@ function create(){
                         tornadoSlash();
                     }
                 }
-                // console.log('tsl');
             }
             if(combo.keyCodes == UltraSlashRight.keyCodes){
                 if(player.data.list.special >= 3){
                     counterMovePlayer = 33;
                     UltraSlash();
                 }
-                // console.log('Usr');
             }
             if(combo.keyCodes == UltraSlashLeft.keyCodes){
                 if(player.data.list.special >= 3){
                     counterMovePlayer = 33;
                     UltraSlash();
                 }
-                // console.log('Usl');
             }
             if(combo.keyCodes == ShieldAttackRight.keyCodes){
                 if(player.data.list.special >= 2){
                     shieldTackle();
                     counterMovePlayer = 36;
                 }
-                // console.log('Sar');
             }
             if(combo.keyCodes == ShieldAttackLeft.keyCodes){
                 if(player.data.list.special >= 2){
                     shieldTackle();
                     counterMovePlayer = 36;
                 }
-                // console.log('Sal');
             }
             if(combo.keyCodes == SpinningSlashR.keyCodes){
-                //if(player.data.list.special >= 2){
                     spinningSlash();
                     counterMovePlayer = 35;
-                //}
-                // console.log('Sal');
             }
             if(combo.keyCodes == SpinningSlashL.keyCodes){
                 if(player.data.list.special >= 2){
                     spinningSlash();
                     counterMovePlayer = 35;
                 }
-                // console.log('Sal');
             }
         }else{
             if(combo.keyCodes == tornadoSlashRight.keyCodes){
@@ -867,7 +783,6 @@ function create(){
                     attackintheair = true;
                     powerAttackJump();
                 }
-                // console.log('paj');
             }
             if(combo.keyCodes == tornadoSlashLeft.keyCodes){
                 if(player.data.list.special >= 2){
@@ -875,7 +790,6 @@ function create(){
                     attackintheair = true;
                     powerAttackJump();
                 }
-                // console.log('paj');
             }
             if(combo.keyCodes == UltraSlashRight.keyCodes){
                 if(player.data.list.special >= 3){
@@ -883,7 +797,6 @@ function create(){
                     counterMovePlayer = 33;
                     UltraSlash();
                 }
-                // console.log('Usr');
             }
             if(combo.keyCodes == UltraSlashLeft.keyCodes){
                 if(player.data.list.special >= 3){
@@ -891,11 +804,10 @@ function create(){
                     counterMovePlayer = 33;
                     UltraSlash();
                 }
-                // console.log('Usl');
             }
         }
-        
-        
+
+
     });
 
     //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -907,16 +819,14 @@ function create(){
     theGamePad = this.input.gamepad.on('down', function(pad, button, index){
         theGamePad = pad
         text.setText('Playing with : ' + pad.id);
-        
+
         if(pad._RCBottom.pressed && playerInGround === true && counterMovePlayer === 0){ //jump
             gamepadJump = true;
         }
         if(pad._RCLeft.pressed){    //Attack
-            // gamePadCombo = gamePadCombo + 'A';
             gamePadCombo.push(74);
-            //gamepadAttack = true;
             startGameEvent();
-            
+
         }
         if(pad._RCTop.pressed){    //Protect
             gamePadCombo.push(73);
@@ -944,21 +854,11 @@ function create(){
         if(pad._LCLeft.pressed){    //Left
             gamePadCombo.push(68);
         }
-        // if(pad.leftStick.x < 0){    //stick left
-        //     gamePadCombo.push(68);
-        // }
-        // if(pad.leftStick.x > 0){    //stick right
-        //     gamePadCombo.push(81);
-        // }
-           
-        //console.log(player.data.list.special);
-        // console.log(pad);
-        // console.log(pad.leftStick.x);
+
         let checker = (arr, target) => target.every(v => arr.includes(v));
         let comboResponse;
         for(let i = 0; i < gamePadCombo.length; i++){
             comboResponse = 0;
-            //setTimeout(()=>{gamePadCombo = []},500);//270
             if(playerInGround === true){
 
                 if(checker(gamePadCombo, SpinningSlashL.keyCodes) == true){
@@ -968,7 +868,7 @@ function create(){
 
                     }
                 }
-                
+
                 if(gamePadCombo[i] == 83){
                     if(counterMovePlayer === 999){
                         AlphabetCount-- 
@@ -979,7 +879,6 @@ function create(){
                     if(gamePadCombo[val] == 81){
                         let val2 = val + 1;
                         if(gamePadCombo[val2] == 74){ //shoryu
-                            //console.log('shoryu');
                             comboResponse++   
                             gamePadCombo = [];
                             break;
@@ -992,7 +891,6 @@ function create(){
                     }else if(gamePadCombo[val] == 68){
                         let val2 = val + 1;
                         if(gamePadCombo[val2] == 74){   //shoryu
-                            //console.log('shoryu');
                             comboResponse++
                             gamePadCombo = [];
                             break;
@@ -1012,9 +910,7 @@ function create(){
                         if(gamePadCombo[val2] == 68){
                             let val3 = val2 + 1;
                             if(gamePadCombo[val3] == 74){ //ultra
-                                    //console.log('ultra');
                                     comboResponse += 2
-                                //player.data.list.special++
                                 gamePadCombo = [];
                                 break;
                             }
@@ -1029,13 +925,10 @@ function create(){
                         if(gamePadCombo[val2] == 81){
                             let val3 = val2 + 1;
                             if(gamePadCombo[val3] == 74){  //ultra
-                                    //console.log('ultra');
                                     comboResponse +=2
-                                //player.data.list.special++
                                 gamePadCombo = [];
                                 break;
                             }else if(gamePadCombo[val2] == 73){ //shieldTackle
-                                //comboResponse += 3
                                 gamePadCombo = [];
                                 break;
                             }
@@ -1043,7 +936,6 @@ function create(){
                     }
                 }
                 if(gamePadCombo[i] == 74){
-                    //comboResponse +=7
                     gamepadAttack = true;
                     gamePadCombo = [];
                     break;
@@ -1062,20 +954,17 @@ function create(){
                     if(gamePadCombo[val] == 81){
                         let val2 = val + 1;
                         if(gamePadCombo[val2] == 74){ //SpeJump
-                            //console.log('spejump');
                             comboResponse+= 5
                             gamePadCombo = [];
                             break;
                         }
                         else if(gamePadCombo[val2] == 73){ //shieldTackle
-                            //comboResponse += 3
                             gamePadCombo = [];
                             break;
                         }
                     }else if(gamePadCombo[val] == 68){
                         let val2 = val + 1;
                         if(gamePadCombo[val2] == 74){ //SpeJump
-                            //console.log('spejump');
                             comboResponse+=5
                             gamePadCombo = [];
                             break;
@@ -1088,9 +977,7 @@ function create(){
                         if(gamePadCombo[val2] == 68){
                             let val3 = val2 + 1;
                             if(gamePadCombo[val3] == 74){ //ultra
-                                    //console.log('ultra');
                                     comboResponse += 6
-                                //player.data.list.special++
                                 gamePadCombo = [];
                                 break;
                             }
@@ -1103,16 +990,13 @@ function create(){
                         if(gamePadCombo[val2] == 81){
                             let val3 = val2 + 1;
                             if(gamePadCombo[val3] == 74){ //ultra
-                                    //console.log('ultra');
                                     comboResponse +=6
-                                //player.data.list.special++
                                 gamePadCombo = [];
                                 break;
                             }
                         }
                     }
                 }if(gamePadCombo[i] == 74){
-                    //comboResponse +=7
                     gamepadAttack = true;
                     gamePadCombo = [];
                     break;
@@ -1120,17 +1004,12 @@ function create(){
             }
         }
 
-        //console.log(comboResponse);
-        // console.log(gamePadCombo);
         if(comboResponse == 1){
-            //if(canShoryu === true){
                 if(player.data.list.special >= 1){
                 counterMovePlayer = 32;
                 attackintheair = true;
                 tornadoSlash();
-                // gamepadAttack = false
                 }
-            //}
         }
         if(comboResponse == 2){
             if(player.data.list.special >= 4){
@@ -1158,11 +1037,10 @@ function create(){
             UltraSlash();
             }
         }
-        
+
     }, this);
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -1175,78 +1053,59 @@ function create(){
         frameRate: 6,
         repeat: -1
     })
-    
+
     this.anims.create({
         key: 'runRight',
-        //frames: this.anims.generateFrameNumbers('herorun',{frames: [0, 1, 2, 3, 4, 5, 6, 7]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [4, 5, 6, 7, 8, 9, 10, 11]}),
         frameRate: 10,
-        //repeat: -1
     })
     this.anims.create({
         key: 'runLeft',
         frames: this.anims.generateFrameNumbers('hero',{frames: [4, 5, 6, 7, 8, 9, 10, 11]}),
-        //frames: this.anims.generateFrameNumbers('herorun',{frames: [0, 1, 2, 3, 4, 5, 6, 7]}),
         frameRate: 10,
-        //repeat: -1
     });
     this.anims.create({
         key: 'attackOne',
-        //frames: this.anims.generateFrameNumbers('heroAttack',{frames: [ 0, 1, 2, 3, 4, 5, 6, 6, 6, 6, 6, 6, 6]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [ 29, 30, 31, 32, 33, 34, 35, 35, 35, 35, 35, 35, 35]}),
         frameRate: 27,
-        //repeat: -1
     });
     this.anims.create({
         key: 'attackTwo',
-        //frames: this.anims.generateFrameNumbers('heroAttack',{frames: [7, 8, 9, 10, 11, 12, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [36, 37, 38, 39, 40, 41, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42]}),
         frameRate: 24,
-        //repeat: -1
     });
     this.anims.create({
         key: 'attackThree',
-        //frames: this.anims.generateFrameNumbers('heroAttackthree',{frames: [0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [43, 44, 45, 46, 47, 48, 49, 50, 50, 50, 50, 50]}),
         frameRate: 19,
-        //repeat: -1
     });
     this.anims.create({
         key: 'jump',
-        //frames: this.anims.generateFrameNumbers('herojump',{frames: [0,0,0,0,1,1,1,1,1,1]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [12,12,12,12,13,13,13,13,13,13]}),
         frameRate: 12,
-        //repeat: -1
     });
     this.anims.create({
         key: 'fall',
         frames: this.anims.generateFrameNumbers('hero',{frames: [13,13,13,13,13,13]}),
         frameRate: 12,
-        //repeat: -1
     });
     this.anims.create({
         key: 'jumpAtk',
-        // frames: this.anims.generateFrameNumbers('herojumpAtk',{frames: [0, 1, 2, 3, 4, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 , 6, 6]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [51, 52, 53, 54, 55, 56, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]}),
         frameRate: 25,
-        //repeat: -1
     });
     this.anims.create({
         key: 'guard',
         frames: this.anims.generateFrameNumbers('hero',{frames: [14]}),
         frameRate: 8,
-        //repeat: -1
     });
     this.anims.create({
         key: 'protectGuard',
-        //frames: this.anims.generateFrameNumbers('heroGuard',{frames: [24, 25, 26, 27, 28, 28, 28, 28, 28, 28]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [172, 173, 174, 175, 176, 176,176,176,176,176 ]}),
         frameRate: 8,
-        //repeat: -1
     });
     this.anims.create({
         key: 'knockBack',
-        //frames: this.anims.generateFrameNumbers('heroKnockBack',{frames: [5, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [20, 15, 16, 17, 17, 17, 17, 18, 18, 18, 18, 19, 19, 19, 19, 19, 20, 20, 20, 20, 20, 20]}),
         frameRate: 8,
     });
@@ -1262,47 +1121,33 @@ function create(){
     });
     this.anims.create({
         key: 'shoryuSlash',
-        // frames: this.anims.generateFrameNumbers('shoryu',{frames: [0, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]}),
-        // frames: this.anims.generateFrameNumbers('shoryu',{frames: [0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 11, 11, 11]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [58, 59, 60, 60, 61, 62, 63, 64, 65, 65, 66, 66, 67, 67, 68, 68, 69, 69, 69, 69, 69]}),
         frameRate: 12,
         repeat : -1,
     });
     this.anims.create({
         key: 'shieldAttack',
-        //frames: this.anims.generateFrameNumbers('shieldTackle',{frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 12, 12, 12, 12, 12]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 80, 81, 70, 70, 70, 70, 70]}),
         frameRate: 25,
     });
     this.anims.create({
         key: 'specialAirSlash',
-        //frames: this.anims.generateFrameNumbers('specialairslash',{frames: [0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]}),
-        //frames: this.anims.generateFrameNumbers('hero',{frames: [82, 83, 84, 84, 85, 86, 85, 86, 87, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88, 88]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [82, 83, 84, 84, 85, 86, 87, 88, 89, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90]}),
         frameRate: 16,
         repeat : -1,
     });
     this.anims.create({
         key: 'spinningSlash',
-        //frames: this.anims.generateFrameNumbers('heroGuard',{frames: [14, 15, 16, 17, 18, 19, 20, 21, 22, 18]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [163, 164, 165, 166, 167, 168, 169, 170, 171, 167]}),
         frameRate: 16,
-        //repeat: -1
     });
     this.anims.create({
         key: 'ultra',
-        //frames: this.anims.generateFrameNumbers('ultimate',{frames: [0, 1, 23, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 59, 59, 59, 59, 59]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [91, 92, 114, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 148, 148, 148, 148, 148, 148, 148]}),
         frameRate: 25,
     });
-    // this.anims.create({
-    //     key: 'pushBox',
-    //     frames: this.anims.generateFrameNumbers('pushBox',{frames: [0, 1, 2, 3, 4, 5]}),
-    //     frameRate: 8,
-    // });
     this.anims.create({
         key: 'climb',
-        //frames: this.anims.generateFrameNumbers('heroClimb',{frames: [0, 1, 3, 4, 5, 5, 6, 6]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [22, 23, 25, 26, 27, 27, 28, 28]}),
         frameRate: 6,
     });
@@ -1311,95 +1156,75 @@ function create(){
 
     this.anims.create({
         key: 'damageOne',
-        //frames: this.anims.generateFrameNumbers('box',{frames: [0, 1, 2, 3, 4, 5, 6, 7]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [183, 183, 184, 185, 186, 187, 187, 187]}),
         frameRate: 15,
-        //repeat: -1
     });
     this.anims.create({
         key: 'damageTwo',
-        //frames: this.anims.generateFrameNumbers('box',{frames: [8, 9, 10, 11, 12]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [188, 189, 190, 191, 191]}),
         frameRate: 15,
-        //repeat: -1
     });
     this.anims.create({
         key: 'damageLast',
-        //frames: this.anims.generateFrameNumbers('box',{frames: [12, 17, 18, 19, 20, 21, 22, 23]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [191, 196, 197, 198, 199, 200, 201, 202]}),
         frameRate: 15,
-        //repeat: -1
     });
 
     this.anims.create({
         key: 'dgOne',
-        //frames: this.anims.generateFrameNumbers('box',{frames: [0, 1, 2, 3, 4, 5, 6, 7]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [213, 213, 214, 215, 216, 217, 217, 217]}),
         frameRate: 15,
-        //repeat: -1
     });
     this.anims.create({
         key: 'dgTwo',
-        //frames: this.anims.generateFrameNumbers('box',{frames: [8, 9, 10, 11, 12]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [218, 219, 220, 221, 221]}),
         frameRate: 15,
-        //repeat: -1
     });
     this.anims.create({
         key: 'dgLast',
-        //frames: this.anims.generateFrameNumbers('box',{frames: [12, 17, 18, 19, 20, 21, 22, 23]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [222, 223, 224, 225, 226, 202, 202, 202]}),
         frameRate: 15,
-        //repeat: -1
     });
 
     ///// animations enemy
 
     this.anims.create({
         key: 'stancebox',
-        //frames: this.anims.generateFrameNumbers('box',{frames : [0]}),
         frames: this.anims.generateFrameNumbers('hero',{frames : [183]}),
         frameRate: 6,
     });
     this.anims.create({
         key: 'stancebarrels',
-        //frames: this.anims.generateFrameNumbers('box',{frames : [0]}),
         frames: this.anims.generateFrameNumbers('hero',{frames : [213]}),
         frameRate: 6,
     });
     this.anims.create({
         key: 'stanceEnemy1',
-        //frames: this.anims.generateFrameNumbers('theEnemy',{frames : [1]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [0]}),
         frameRate: 6,
     });
     this.anims.create({
         key: 'stanceCrossBow',
-        //frames: this.anims.generateFrameNumbers('theEnemyCrossBow',{frames : [10]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [112]}),
         frameRate: 6,
     });
     this.anims.create({
         key: 'stancePoleAxe',
-        //frames: this.anims.generateFrameNumbers('theEnemyPoleAxe',{frames : [0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [60]}),
         frameRate: 6,
     });
     this.anims.create({
         key: 'stanceSpearMan',
-        //frames: this.anims.generateFrameNumbers('theEnemySpearMan',{frames : [0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [44]}),
         frameRate: 6,
     });
     this.anims.create({
         key: 'stanceAssassin',
-        //frames: this.anims.generateFrameNumbers('theEnemyAssassin',{frames : [0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [17]}),
         frameRate: 6,
     });
     this.anims.create({
         key: 'stanceRunMan',
-        //frames: this.anims.generateFrameNumbers('theEnemyRunMan',{frames : [0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [84]}),
         frameRate: 6,
     });
@@ -1410,28 +1235,24 @@ function create(){
     });
     this.anims.create({
         key: 'walkEnemy1',
-        //frames: this.anims.generateFrameNumbers('theEnemy',{frames : [1, 2, 3, 4]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [1, 2, 3, 4]}),
         frameRate: 4,
         repeat : -1,
     });
     this.anims.create({
         key: 'walkCrossBow',
-        //frames: this.anims.generateFrameNumbers('theEnemyCrossBow',{frames : [16, 17, 18, 19]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [118, 119, 120, 121]}),
         frameRate: 4,
         repeat : -1,
     });
     this.anims.create({
         key: 'walkPoleAxe',
-       //frames: this.anims.generateFrameNumbers('theEnemyPoleAxe',{frames : [1, 2, 3, 4]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [61, 62, 63, 64]}),
         frameRate: 3,
         repeat : -1,
     });
     this.anims.create({
         key: 'walkSpearMan',
-        //frames: this.anims.generateFrameNumbers('theEnemySpearMan',{frames : [1, 2, 3, 4]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [45, 46, 47, 48]}),
         frameRate: 4,
         repeat : -1,
@@ -1456,43 +1277,36 @@ function create(){
     });
     this.anims.create({
         key: 'attackEnemy1',
-        //frames: this.anims.generateFrameNumbers('theEnemy',{frames : [4, 5, 5, 6, 7, 8, 9, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [4, 5, 5, 6, 7, 8, 9, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0]}),
         frameRate: 15,
     });
     this.anims.create({
         key: 'attackCrossBow',
-        //frames: this.anims.generateFrameNumbers('theEnemyCrossBow',{frames : [ 10, 10, 10, 10, 0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 4, 5, 5, 5, 6, 7, 7, 7, 7, 8, 8, 9, 9]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 112, 112, 112, 112, 102, 102, 102, 102, 103, 104, 105, 105, 105, 105, 105, 106, 107, 107, 107, 108, 108, 108, 109, 110, 111, 112, 112, 112]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'attackPoleAxe',
-        //frames: this.anims.generateFrameNumbers('theEnemyPoleAxe',{frames : [ 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 8, 9, 10, 11, 11, 11, 11, 12, 13, 14, 15, 16, 17, 17, 0, 0, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 65, 65, 65, 65, 65, 66, 66, 66, 66, 66, 67, 68, 69, 70, 71, 71, 71, 71, 72, 73, 74, 75, 76, 76, 76, 60, 60, 60]}),
         frameRate: 15,
     })
     this.anims.create({
         key: 'attackSpearMan',
-        //frames: this.anims.generateFrameNumbers('theEnemySpearMan',{frames : [ 0, 5, 5, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 44, 49, 49, 49, 50, 51, 52, 44, 44, 44, 44, 44, 44, 44, 44]}),
         frameRate: 15,
     })
     this.anims.create({
         key: 'attackAssassin',
-        //frames: this.anims.generateFrameNumbers('theEnemyAssassin',{frames : [ 5, 11, 11, 11, 12, 13, 5, 5, 5, 5, 5, 0, 0, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 22, 28, 28, 28, 29, 30, 22, 22, 22, 22, 22, 17, 17, 17]}),
         frameRate: 10,
     })
     this.anims.create({
         key: 'attackTwoAssassin',
-        //frames: this.anims.generateFrameNumbers('theEnemyAssassin',{frames : [ 15, 16, 16, 16, 17, 17, 17, 18, 19, 19, 15]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 32, 33, 33, 33, 34, 34, 34, 35, 36, 36, 32]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'attackRunMan',
-        //frames: this.anims.generateFrameNumbers('theEnemyRunMan',{frames : [ 5, 5, 6, 6, 7, 7, 7, 8, 9, 10, 10, 10, 0, 0, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 89, 89, 90, 90, 91, 91, 91, 92, 93, 94, 94, 94, 84, 84, 84]}),
         frameRate: 10,
     });
@@ -1508,37 +1322,31 @@ function create(){
     });
     this.anims.create({
         key: 'knockbackEnemy1',
-        //frames: this.anims.generateFrameNumbers('theEnemy',{frames : [ 10, 11, 11, 11, 11, 11, 11, 11, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 10, 11, 11, 11, 11, 11, 11, 11, 0]}),
         frameRate: 9,
     });
     this.anims.create({
         key: 'knockbackCrossBow',
-        //frames: this.anims.generateFrameNumbers('theEnemyCrossBow',{frames : [ 11, 12, 12, 12, 12, 12, 12, 8, 8]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 113, 114, 114, 114, 114, 114, 114, 111, 111]}),
         frameRate: 9,
     });
     this.anims.create({
         key: 'knockbackPoleAxe',
-        //frames: this.anims.generateFrameNumbers('theEnemyPoleAxe',{frames : [ 18, 19, 19, 19, 19, 19, 19, 0, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [ 77, 78, 78, 78, 78, 78, 78, 60, 60]}),
         frameRate: 9,
     });
     this.anims.create({
         key: 'knockbackSpearMan',
-        //frames: this.anims.generateFrameNumbers('theEnemySpearMan',{frames : [9, 10, 10, 10, 10, 10, 10, 10, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [53, 54, 54, 54, 54, 54, 54, 54, 44]}),
         frameRate: 9,
     });
     this.anims.create({
         key: 'knockbackAssassin',
-        //frames: this.anims.generateFrameNumbers('theEnemyAssassin',{frames : [20, 21, 21, 21, 21, 21, 21, 21, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [37, 38, 38, 38, 38, 38, 38, 38, 17]}),
         frameRate: 9,
     });
     this.anims.create({
         key: 'knockbackRunMan',
-        //frames: this.anims.generateFrameNumbers('theEnemyRunMan',{frames : [11, 12, 12, 12, 12, 12, 12, 12, 0]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [95, 96,96,96,96,96,96,96, 84]}),
         frameRate: 9,
     });
@@ -1547,44 +1355,33 @@ function create(){
         frames: this.anims.generateFrameNumbers('theEnemyBoss',{frames : [28, 29, 29, 29, 29, 29, 29, 29, 12]}),
         frameRate: 9,
     });
-    // this.anims.create({
-    //     key: 'fallEnemy1',
-    //     frames: this.anims.generateFrameNumbers('theEnemyfall',{frames : [0, 1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]}),
-    //     frameRate: 8,
-    // })
     this.anims.create({
         key: 'fallEnemy1',
-        //frames: this.anims.generateFrameNumbers('theEnemy',{frames : [10, 11, 12, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [10, 11, 12, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'fallCrossBow',
-        //frames: this.anims.generateFrameNumbers('theEnemyCrossBow',{frames : [12, 13, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [114, 115, 116, 117,117,117,117,117,117,117,117,117,117,117,117]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'fallPoleAxe',
-        //frames: this.anims.generateFrameNumbers('theEnemyPoleAxe',{frames : [19, 20, 21, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [78, 79, 80, 81, 81, 81, 81, 81, 81, 81, 81, 81, 81, 81, 81]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'fallSpearMan',
-        //frames: this.anims.generateFrameNumbers('theEnemySpearMan',{frames : [10, 11, 12, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [54, 55, 56, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'fallAssassin',
-        //frames: this.anims.generateFrameNumbers('theEnemyAssassin',{frames : [21, 22, 23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [38, 39, 40, 41, 41, 41, 41, 41, 41, 41, 41, 41, 41, 41]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'fallRunMan',
-        //frames: this.anims.generateFrameNumbers('theEnemyRunMan',{frames : [12, 13, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [96, 97, 98, 99,99,99,99,99,99,99,99,99,99,99]}),
         frameRate: 8,
     })
@@ -1595,43 +1392,36 @@ function create(){
     })
     this.anims.create({
         key: 'fallbox',
-        //frames: this.anims.generateFrameNumbers('box',{frames : [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 24, 24, 24, 24, 24]}),
         frames: this.anims.generateFrameNumbers('hero',{frames : [194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 203, 203, 203, 203, 203]}),
         frameRate: 15,
     })
     this.anims.create({
         key: 'ejectEnemy1',
-        //frames: this.anims.generateFrameNumbers('theEnemy',{frames : [11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'ejectCrossBow',
-        //frames: this.anims.generateFrameNumbers('theEnemyCrossBow',{frames : [13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [115, 115, 115, 115, 115, 115, 116, 116, 116, 116, 116, 116, 117, 117, 117, 117, 117, 117, 117, 117]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'ejectPoleAxe',
-        //frames: this.anims.generateFrameNumbers('theEnemyPoleAxe',{frames : [20, 20, 20, 20, 20, 20, 21, 21, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [79, 79, 79, 79, 79, 79, 80, 80, 80, 80, 80, 80, 81, 81, 81, 81, 81, 81, 81, 81]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'ejectSpearMan',
-        //frames: this.anims.generateFrameNumbers('theEnemySpearMan',{frames : [11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [55, 55, 55, 55, 55, 55, 56, 56, 56, 56, 56, 56, 57, 57, 57, 57, 57, 57, 57, 57]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'ejectAssassin',
-        //frames: this.anims.generateFrameNumbers('theEnemyAssassin',{frames : [21, 21, 21, 21, 21, 21, 22, 22, 22, 22, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [37, 37, 37, 37, 37, 37, 38,38,38,38,39,39,40,40,40,40,40,40,40,40]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'ejectRunMan',
-        //frames: this.anims.generateFrameNumbers('theEnemyRunMan',{frames : [12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [96, 96, 96, 96, 96, 96, 97, 97, 97, 97, 98, 98, 99, 99, 99, 99, 99, 99, 99, 99]}),
         frameRate: 8,
     })
@@ -1642,37 +1432,31 @@ function create(){
     })
     this.anims.create({
         key: 'expulseEnemy1',
-        //frames: this.anims.generateFrameNumbers('theEnemy',{frames : [15 ,16, 16,16, 16,16, 16, 15, 15]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [15 ,16, 16,16, 16,16, 16, 15, 15]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'expulseCrossBow',
-        //frames: this.anims.generateFrameNumbers('theEnemyCrossBow',{frames : [20, 21, 21, 21, 21, 21, 21, 20, 20]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [122, 123, 123, 123, 123, 123, 123, 122, 122]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'expulsePoleAxe',
-        //frames: this.anims.generateFrameNumbers('theEnemyPoleAxe',{frames : [20, 21, 21, 21, 21, 21, 21, 20, 20]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [79, 80, 80, 80, 80, 80, 80, 79, 79]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'expulseSpearMan',
-        //frames: this.anims.generateFrameNumbers('theEnemySpearMan',{frames : [14, 15, 15, 15, 15, 15, 15, 14, 14]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [58, 59, 59, 59, 59, 59, 59, 58, 58]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'expulseAssassin',
-        //frames: this.anims.generateFrameNumbers('theEnemyAssassin',{frames : [25, 26, 26, 26, 26, 26, 26, 25, 25]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [42, 43, 43, 43, 43, 43, 43, 42, 42]}),
         frameRate: 8,
     })
     this.anims.create({
         key: 'expulseRunMan',
-        //frames: this.anims.generateFrameNumbers('theEnemyRunMan',{frames : [16, 17, 17, 17, 17, 17, 17, 16, 16]}),
         frames: this.anims.generateFrameNumbers('enemy',{frames : [100, 101, 101, 101, 101, 101, 101, 100, 100]}),
         frameRate: 8,
     })
@@ -1684,20 +1468,17 @@ function create(){
     // coin animation
     this.anims.create({
         key: 'turnPiecette',
-        //frames: this.anims.generateFrameNumbers('piecette',{frames: [1, 2, 3, 4]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [208, 209, 210, 211]}),
         frameRate: 8,
         repeat: -1
     });
     this.anims.create({
         key: 'slashed',
-        //frames: this.anims.generateFrameNumbers('slash',{frames: [1, 2, 3]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [205, 206, 203]}),
         frameRate: 10,
     });
     this.anims.create({
         key: 'slashedGuard',
-        //frames: this.anims.generateFrameNumbers('seal',{frames: [0, 13, 14, 15, 0]}),
         frames: this.anims.generateFrameNumbers('seal',{frames: [15,44,45,46,15]}),
         frameRate: 30,
     });
@@ -1708,13 +1489,11 @@ function create(){
     });
     this.anims.create({
         key: 'breackArrow',
-        //frames: this.anims.generateFrameNumbers('sfx',{frames: [1, 2, 3, 4, 5, 6, 7, 8, 0]}),
         frames: this.anims.generateFrameNumbers('seal',{frames: [32,33,34,35,36,37,38,39,15]}),
         frameRate: 10,
     });
     this.anims.create({
         key: 'rage',
-        //frames: this.anims.generateFrameNumbers('sfx',{frames: [9, 10, 11, 12]}),
         frames: this.anims.generateFrameNumbers('seal',{frames: [40,41,42,43]}),
         frameRate: 15,
         repeat: -1
@@ -1733,7 +1512,6 @@ function create(){
     });
     this.anims.create({
         key: 'dealer',
-        //frames: this.anims.generateFrameNumbers('merchant',{frames: [0, 1, 2, 3, 4]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [177, 178, 179, 180, 181, 182]}),
         frameRate: 6,
         repeat: -1
@@ -1762,7 +1540,6 @@ function update(time, delta){
     }
 
     scoreText.setText('SCORE : '+ Score);                                                            // maj score
-    //HighScoreText.setText(HighScore);                                                            // maj score
     gameOverText.setText(' '+ Score + ' ');                                                           // maj score
     personalBestText.setText('YOUR BEST : '+ personalBest);                                          // maj score
     comboText.setText('COMBO X '+ comboValue);                                                       // maj combo
@@ -1786,7 +1563,6 @@ function update(time, delta){
     if(comboValue <= 14){                                                                             //RAGEMODE
         rageMode = false;
         rageCloud.setVisible(false);
-        //rageCloud.alpha = 1;
         specialBar.fillColor = 16632447
     }
     if(comboValue >= 15){                                        
@@ -1795,28 +1571,26 @@ function update(time, delta){
         rageCloud.alpha = 0.5;
         specialBar.fillColor = 11620151;
     }
-    
-    
+
+
     if(GameOver === true){
         controlHelp.setVisible(true);
-        //controlHelp.setFrame(15);
     }else{
 
         if(startGame === true){
             controlHelp.setVisible(true)
-            //controlHelp.setFrame(9);
             controlHelp.anims.play('HomeAnim', true)
         }
         else if(dealMode === true){
             controlHelp.setVisible(true)
         }
         else{
-    
+
          if(player.body.position.x < 950){
              controlHelp.setVisible(true);
              if(scoreView){
                  controlHelp.setFrame(13);
-                 
+
             }else{
                 controlHelp.alpha = 2.150 - ((player.body.position.x / 1000) * 2)                                                // opacity // control help
                 controlHelp.setFrame(0);
@@ -1863,16 +1637,6 @@ function update(time, delta){
             controlHelp.setVisible(true)
             controlHelp.setFrame(8);
          }
-        //  else if(player.body.position.x > 38000 && player.body.position < 40000){
-        //     resetBlockCounter = 1;
-        //     console.log(resetBlockCounter);
-        //     controlHelp.setVisible(false);
-        //  }
-        //  else if(player.body.position.x > 40500){
-        //     resetBlockCounter = 2;
-        //     console.log(resetBlockCounter);
-        //     controlHelp.setVisible(false);
-        //  }
          else{
             controlHelp.setVisible(false);
             controlHelp.setFrame(21);
@@ -1885,7 +1649,7 @@ function update(time, delta){
     //ENEMY UPDATE
     for(var i = 0; i < hittableObject.children.entries.length; i++){
         if(hittableObject.children.entries[i] != undefined && hittableObject.children.entries[i].data.list.name === 'EnemyOne'){
-            
+
             var currentEnemy = hittableObject.children.entries[i];
 
             // Les collisions joueur + ennemis sont créées une seule fois dans create()
@@ -1907,8 +1671,6 @@ function update(time, delta){
                 }
             }else{
                 currentEnemy.data.list.EnemyIsAttack = true;
-                //currentEnemy.anims.play('stance'+ currentEnemy.data.list.type, true)
-                //console.log('eh beh'+ currentEnemy.data.list.CounterMove);
             }
 
             if(Phaser.Math.Distance.BetweenPoints(currentEnemy,player) < 400 &&                         // attack CrossBow
@@ -1931,7 +1693,6 @@ function update(time, delta){
             }
             if(Phaser.Math.Distance.BetweenPoints(currentEnemy,player) < 180 &&                         // attack Spearman
             Phaser.Math.Distance.BetweenPoints(currentEnemy,player) > 101){
-                //console.log('bim');
             }
             if(Phaser.Math.Distance.BetweenPoints(currentEnemy,player) < 310 &&                         // attack 2 Boss
             Phaser.Math.Distance.BetweenPoints(currentEnemy,player) > 300 &&
@@ -1943,10 +1704,8 @@ function update(time, delta){
                 currentEnemy.data.list.EnemyIsAttack = false
                 currentEnemy.data.list.CounterMove = 6;
             }
-            //console.log(Phaser.Math.Distance.BetweenPoints(currentEnemy,player));
 
             if(Phaser.Math.Distance.BetweenPoints(currentEnemy,player) <= 95 + rdmNbr &&                        // action enemies
-            //Phaser.Math.Distance.BetweenPoints(currentEnemy,player) > 70 &&
             currentEnemy.data.list.type != 'box' &&
             currentEnemy.data.list.EnemyIsAttack === true && 
             currentEnemy.data.list.AttackIsFinish === true){
@@ -1962,12 +1721,10 @@ function update(time, delta){
                 }
             }
 
-            //if(currentEnemy.data.list.CounterMove != 28){        // action enemies
                 if(currentEnemy.data.list.health <= 0 ){
                     if(enemyCanDie === true){
                         currentEnemy.data.list.CounterMove = 4
                     }else{
-                        // currentEnemy.data.list.health = 0
                     }
                 }
                 switch(currentEnemy.data.list.CounterMove){
@@ -1988,10 +1745,9 @@ function update(time, delta){
                         //do nothing
                         break;
                 }
-                
+
                 if(currentEnemy.data.list.EnemyIsDie === true)                                              // Delete Enemies 
                 {
-                    //console.log(currentEnemy.data.list.randomValue);
                     for(let i = 0;i < currentEnemy.data.list.randomValue / 4; i++){
                         createCoin(currentEnemy)
                     }
@@ -2034,10 +1790,8 @@ function update(time, delta){
     }
     if( healthBarBoss.width  <= 0){
         healthBarBoss.width  = 0;
-        //this.anims.pauseAll();
     }
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//console.log(GameOver);
 
     if(player.data.list.health <= 0 || gameIsFinish){                                                              //Player Die
 
@@ -2098,7 +1852,7 @@ function update(time, delta){
             }
         }
     }
-   
+
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         if(theGamePad.up){                                                       //up (climb pad)
             if(counterMovePlayer === 0){
@@ -2112,12 +1866,10 @@ function update(time, delta){
 
         if (leftkey.isDown && counterMovePlayer === 0 || theGamePad.left  && counterMovePlayer === 0){              //left
                 heroLeft();
-   // this.physics.moveToObject(spawnDetector, player,200,10);                                           // spawnDetector position
 
             }
         else if (rightkey.isDown && counterMovePlayer === 0 || theGamePad.right && counterMovePlayer === 0){       //right
                 heroRight();
-    //this.physics.moveToObject(spawnDetector, player, 200,10);                                           // spawnDetector position
 
             }
         else {                                                                                          //idle
@@ -2138,19 +1890,18 @@ function update(time, delta){
             }else if(counterMovePlayer === 999){
                 AlphabetCount++ 
                 if(AlphabetCount > 26){AlphabetCount = 0};
-                
-                // console.log(Alphabet[AlphabetCount])              
+
             }    
         }
-       
-        
+
+
         if(Phaser.Input.Keyboard.JustDown(downkey)){
             if(counterMovePlayer === 999){
                 AlphabetCount-- 
                 if(AlphabetCount < 0){AlphabetCount = 26}
             }
         }  
-       
+
 
         if(player.body.velocity.y > 0 &&                                                                    //fall
             attackintheair === false &&                                    
@@ -2163,11 +1914,9 @@ function update(time, delta){
             playerInGround = false
             gamepadJump = false
         }
-        
-                      
+
+
         if (touchesGuard.isDown || theGamePad.Y){                                                                //guard     
-            //console.log('hey');
-            //NameValueArray.pop();
             if(counterMovePlayer >= 999){
                 NameValueArray.pop();
             }        
@@ -2188,7 +1937,7 @@ function update(time, delta){
         }else if(touchesGuard.isUp && playerInGround === true && counterMovePlayer != 14){
             player.data.list.Guard = false
         }
-      
+
         if(Phaser.Input.Keyboard.JustDown(touchesAttack) || gamepadAttack === true){                            //attack     
             gamepadAttack = false;
             counterMovePlayer++;
@@ -2199,16 +1948,14 @@ function update(time, delta){
                 if(counterMovePlayer === 1){attackComboOne();}
                 else if(counterMovePlayer >= 2){attackComboTwo();}
                 if(counterMovePlayer >= 999){
-                    
+
                     if(NameValueArray.includes('end')){
                         NameValueArray.pop();
                         UserName = NameValueArray.toString().replaceAll(',', '')
                         localStorage.setItem('name', UserName);
                         NameValueArray = [UserName];
-                        // AlphabetCount = 27;
-                        //console.log(AlphabetCount);
                         EnterNameIsFinish = true;
-                       
+
                     }else{
                         if(NameValueArray.length <= 11){
                             if(EnterNameIsFinish === false){
@@ -2227,22 +1974,6 @@ function update(time, delta){
             }
         }  
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 //FUNCTIONS
@@ -2274,7 +2005,6 @@ function attackComboOne(){                                                      
         var nameAttack = 'attackOne'
         player.anims.play(nameAttack, true);
         swordAir.play();
-        //player.data.list.special = player.data.list.special + 1;
         rageValue = 1
 
             setAnimListener(player, 'attackOne', ()=>{
@@ -2286,7 +2016,6 @@ function attackComboOne(){                                                      
                     };
                     if(player.anims.currentFrame.index >= 5){
                         colideATK.setX(0)
-                        //colAtk2.destroy()
                     }
                     if(player.anims.currentFrame.index >= 6){
                         countTest = 1
@@ -2294,12 +2023,11 @@ function attackComboOne(){                                                      
                     if(13 === player.anims.currentFrame.index){
                         canShoryu = true
                         counterMovePlayer = 0;
-                        //colideATK.body.enable = true;
                         attackinground = false;
                     }
                 }
             })
-   
+
 }
 function attackComboTwo(){                                                                              //attack two
 if(player.anims.currentAnim.key === 'attackOne'){
@@ -2307,7 +2035,6 @@ if(player.anims.currentAnim.key === 'attackOne'){
         player.anims.play('attackTwo', true);
     var nameAttack2 = 'attackTwo'
     swordAir.play();
-    //player.data.list.special = player.data.list.special + 1;
     rageValue = 1
 
 
@@ -2322,25 +2049,19 @@ if(player.anims.currentAnim.key === 'attackOne'){
             }
             if(player.anims.currentFrame.index >= 5){
                 colideATK.setX(0)
-                // player.data.list.Eject = 0;
             }
-            // if(player.anims.currentFrame.index <= 11){
-            //     canShoryu = true;
-            // }
-            
+
             if(player.anims.currentFrame.index >= 6 && player.anims.currentFrame.index <= 10){
                     countTest = 2;  
             }
             if(12 === player.anims.currentFrame.index){//reset counterMove : 0
-                //player.data.list.Eject = 0;
                 counterMovePlayer = 0;
                 countTest = 0;
-                //colideATK.body.enable = true;
                 attackinground = false;
             }
         }
     });
-    
+
     }
 }else{}                                                                                                 // attack three
 }
@@ -2348,10 +2069,7 @@ if(player.anims.currentAnim.key === 'attackOne'){
 function attackComboThree(){
     player.anims.play('attackThree', true);
     var nameAttack = 'attackThree'
-    // var colAtk2 = colideATK2.get();
-    // colAtk2.visible = false;
     swordAir.play();
-    //player.data.list.special = player.data.list.special + 1;
     rageValue = 1;
     player.data.list.Eject = 3;
 
@@ -2367,15 +2085,13 @@ function attackComboThree(){
                 countTest = 0;
                 canShoryu = true
             }
-            
+
             if(player.anims.currentFrame.index >= 7){
-                
+
                 colideATK.setX(0)
-                // colAtk2.setY(player.y - 9999)//position en dehors de l'éccran
             }
             if(12 === player.anims.currentFrame.index){//reset counterMove : 0
                 counterMovePlayer = 0;
-                //player.data.list.Eject = 0;
                 attackinground = false;
             }
         }
@@ -2393,7 +2109,7 @@ function heroLeft(){                                                            
 function heroRight(){
     player.setVelocityX(playerVelocityX);
         player.flipX = false;
-            
+
     if(playerInGround === true){
         player.anims.play('runRight', true);
     }
@@ -2405,7 +2121,7 @@ function jumpAction(){                                                          
         gamepadJump = false
         player.setVelocityY(-450);
         playerInGround = false;
-       
+
     }
     else{
         player.data.list.Climb = true
@@ -2424,7 +2140,6 @@ function attackJump(){                                                          
     swordAir.play();
     gamepadJump = false
     attackintheair = true;
-    //player.data.list.special = player.data.list.special + 1;
     rageValue = 1;
     var velocityX = player.body.velocity.x
     player.data.list.Eject = 3;
@@ -2444,15 +2159,11 @@ function attackJump(){                                                          
                 counterMovePlayer = 0; 
                 player.data.list.Eject = 0;
 
-                //colideATK.body.enable = true;
-                // colAtk5.destroy();
             ;}
         }
     });
 }
 function powerAttackJump(){                                                                                 //PowerAttackJump
-    //if(player.anims.currentAnim.key === 'fall'){
-        //player.anims.stop()
         spevalue = player.data.list.special = player.data.list.special - 2;
         player.anims.play('specialAirSlash', true);
         swordAir.play();
@@ -2482,7 +2193,6 @@ function powerAttackJump(){                                                     
                     canShoryu = false
                 }
                 if(player.anims.currentFrame.index == 5){
-                    // camera.main.shake(200,0.0004);
 
                     player.data.list.Eject = 3;
                     colideATK.setX(player.x +40);colideATK.setY(player.y)
@@ -2490,8 +2200,7 @@ function powerAttackJump(){                                                     
                     cameraPlayer.shakeEffect.intensity.y = 0.001
                     cameraPlayer.shakeEffect.duration = 200
                     cameraPlayer.shakeEffect.isRunning = true
-                    
-                    //console.log(cameraPlayer.shakeEffect);
+
                 }
                 if(player.anims.currentFrame.index == 6){
                     colideATK.setX(player.x -40);colideATK.setY(player.y +40)
@@ -2515,13 +2224,10 @@ function powerAttackJump(){                                                     
                     attackinground = false;
                     player.data.list.Eject = 0;
                     colideATK.setX(-99)
-                    //colideATK.body.enable = true;
-                    // colAtk5.destroy();
                 ;}
             }
         });
 
-    //}
 }
 function shieldTackle(){                                                                                     // ShieldTackle
     player.anims.play('shieldAttack', true);
@@ -2534,7 +2240,7 @@ function shieldTackle(){                                                        
     }else{
         rageValue = 1;
     }
-    
+
     setAnimListener(player, 'shieldAttack', ()=>{
         if('shieldAttack' === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index <= 13 ){
@@ -2568,7 +2274,6 @@ function shieldTackle(){                                                        
                 playerCanFall = false;
                 attackinground = false;
                 player.setGravityY(0);
-                //player.data.list.Eject = 0;
                 counterMovePlayer = 0;
             }
         }
@@ -2577,7 +2282,6 @@ function shieldTackle(){                                                        
 
 }
 function tornadoSlash(){                                                                                      // tornado slash
-    //if(player.anims.currentAnim.key != 'shoryuSlash'){
     playerCanFall = false;
     player.anims.play('shoryuSlash', true);
     var nameAttack = 'shoryuSlash';
@@ -2589,50 +2293,43 @@ function tornadoSlash(){                                                        
         rageValue = 1;
     }
     setAnimListener(player, 'shoryuSlash', ()=>{
-        
+
         if(nameAttack === player.anims.currentAnim.key){
-            
+
             if(player.anims.currentFrame.index <= 3 ){
                 canShoryu = false
                 player.setGravityY(-1200);
                 player.setVelocityX(player.flipX ? -playerVelocityX * 4 : playerVelocityX * 4);
-                // console.log(player.body.checkCollision.left = false);
-                // console.log(player.body.checkCollision.right = false);
             }
 
             if(player.anims.currentFrame.index === 2 ){
-                //player.anims.stop()
                 placeAttack(50, 10);
             }
             if(player.anims.currentFrame.index >= 3 ){
                 player.data.list.Eject = 0;
                 colideATK.setX(0);
-                //colideATK.body.enable = true;
-                
+
             }
             if(player.anims.currentFrame.index === 4 ){
                 player.setGravityY(0);
                 player.data.list.Eject = 1;
-                //player.anims.stop()
                 playerInGround = false
                 placeAttack(60, -32);
             }
-            
+
             if(player.anims.currentFrame.index === 5 ){
-                //colideATK.body.enable = true;
                 colideATK.setX(0)
                 colideATK.setY(0)
                 swordAir.play();
-                
+
             }
             if(player.anims.currentFrame.index === 6 ){
-                
-                //player.anims.stop()
+
                 colideATK.setY(player.y -120)
                 player.data.list.Eject = 1;
                 colideATK.setX(player.flipX ? player.x -30 : player.x +30);
             }
-            
+
             if(player.anims.currentFrame.index === 7 ){
                 colideATK.setX(0);
                 colideATK.setY(0);
@@ -2641,9 +2338,9 @@ function tornadoSlash(){                                                        
             if(player.anims.currentFrame.index >= 4 &&
                 player.anims.currentFrame.index <= 6){
                 player.setVelocityY(-320)
-                
+
             }
-            
+
             if(player.anims.currentFrame.index >= 16){
                 canShoryu = true;
                 player.data.list.special = spevalue;
@@ -2651,25 +2348,23 @@ function tornadoSlash(){                                                        
                 attackinground = false;
                 if(player.body.velocity.y != 0){
                     playerCanFall = false
-                    
+
                 }else{
                     playerCanFall = true;
                     counterMovePlayer = 0;
                 }
-                
+
             }
         }
     }); 
-    //}   
 }
 
 function UltraSlash(){
-   // console.log('ultra');
     player.anims.play('ultra', true);
     var nameAttack = 'ultra';
     swordAir.play();
     canShoryu = true;
-    
+
     spevalue = player.data.list.special = player.data.list.special - 3;
     rageValue = 0;
 
@@ -2679,11 +2374,10 @@ function UltraSlash(){
         }
         if(nameAttack === player.anims.currentAnim.key){
             if(player.anims.currentFrame.index >= 2 && player.anims.currentFrame.index <= 3 ){
-                //player.data.list.special = spevalue;
                 player.data.list.Eject = 2;
                 swordAir.play();
                 player.setGravityY(600);
-                
+
 
                 if(player.flipX === true){
                     player.setVelocityX(-playerVelocityX * 3)
@@ -2694,23 +2388,16 @@ function UltraSlash(){
                     colideATK.setX(player.x +50);colideATK.setY(player.y +10)
                 }
             }
-            // if(player.anims.currentFrame.index < 61 ){
-            //     player.setGravityY(-1000);
-            //     // if(playerFlip === true){player.setVelocityX(-playerVelocityX + 10)}
-            //     // if(playerFlip === false){player.setVelocityX(playerVelocityX + 10)} 
-            // }
             if(player.anims.currentFrame.index === 4 ){
             swordAir.play();
 
-                //player.anims.stop()
                 player.data.list.Eject = 0;
                 placeAttack(75, 10);
             }
             if(player.anims.currentFrame.index === 6){
             swordAir.play();
-            
+
                 player.data.list.Eject = 2;
-                //player.anims.stop()
                 placeAttack(60, 10);
             }
             if(player.anims.currentFrame.index === 10){
@@ -2731,11 +2418,6 @@ function UltraSlash(){
                 player.data.list.Eject = 0;
                 placeAttack(75, 10);
             }
-            // if(player.anims.currentFrame.index === 18){
-            //     player.data.list.Eject = 2;
-            //     if(playerFlip === true){colideATK.setX(player.x -60);colideATK.setY(player.y +10)}
-            //     if(playerFlip === false){colideATK.setX(player.x +60);colideATK.setY(player.y +10)} 
-            // }
             if(player.anims.currentFrame.index === 21){
             swordAir.play();
 
@@ -2797,7 +2479,6 @@ function UltraSlash(){
                 playerCanFall = false;
                 attackinground = false;
                 player.setGravityY(0);
-                //player.data.list.Eject = 0;
                 counterMovePlayer = 0;
             }
         }
@@ -2878,11 +2559,9 @@ function KnockBack(){                                                           
                 }else{
                     player.setGravityY(-1500);
                     touchesAttack.enabled = false
-                    // player.body.checkCollision.right = false;
-                    // player.body.checkCollision.left = false;
                     if(player.flipX === true){
                         player.setGravityX(10000)
-                        
+
                     }
                     if(player.flipX === false){
                         player.setGravityX(-10000)
@@ -2897,7 +2576,7 @@ function KnockBack(){                                                           
             }
             if(player.anims.currentFrame.index >=19){
                 player.setGravityX(0)
-                
+
             }
         }
     });
@@ -2945,7 +2624,6 @@ function createSlash(){
     var slash = hittableObject.create(0,0,'hero',203,true);
     slash.anims.play('slashed', true)
     slash.rotation = Phaser.Math.Between(0,2);
-    //slash.setScale(5);
     slash.setData('name', 'slash');
     slash.on('animationcomplete', ()=>{
         slash.destroy();
@@ -2955,8 +2633,7 @@ function createSlash(){
 function createSlashGuard(){
     var slash = hittableObject.create(0,0,'seal',15,true);
     slash.anims.play('slashedGuard', true)
-    
-    //slash.setScale(2);
+
     slash.setData('name', 'slash');
     slash.setSize(5, 5);
     slash.on('animationcomplete', ()=>{
@@ -2967,7 +2644,6 @@ function createSlashGuard(){
 
 function createEnemies(enemySpawner, typeOfEnemy,stopmove){                                                      //create Enemies
     var enemyone = hittableObject.create((enemySpawner.pixelX * 2)-200, (enemySpawner.pixelY * 2)+100,'enemy', 0, true);
-    // console.log(enemySpawner.y);
     var animsName = 'stance'+typeOfEnemy;
     var id = enemyNumberId++;
     enemyone.anims.play(animsName,true);
@@ -2986,8 +2662,6 @@ function createEnemies(enemySpawner, typeOfEnemy,stopmove){                     
     enemyone.setData('id', id);
     enemyone.setData('randomValue',Phaser.Math.Between(25,100));
     enemyone.body.checkCollision.up = false
-    //enemyone.setMass(22)
-    //enemyone.setFriction(1)
     enemyone.setDepth(0);
     if(typeOfEnemy === 'RunMan'){
         enemyone.setData('randomValue',200);
@@ -2997,7 +2671,6 @@ function createEnemies(enemySpawner, typeOfEnemy,stopmove){                     
         arrow.setSize(20, 4);
         arrow.setScale(2)
         arrow.setData('id', id);
-        //enemyone.setData('id_arrow', id);
     }
     if(typeOfEnemy === 'PoleAxe'){
         enemyone.setData('health', 20);
@@ -3022,8 +2695,6 @@ function enemyStand(enmy1){                                                     
     enmy1.setVelocityX(0);
     enmy1.data.list.EnemyIsAttack = true
 
-    // enmy1.body.checkCollision.left = true;
-    // enmy1.body.checkCollision.right = true;
 }
 
 function enemyWalkFront(enemy1,target,game){                                                            // enemy Walk
@@ -3052,20 +2723,17 @@ enemy1.setBounce(0, 0)
 }
 
 function enemyWalkBack(enemy1,target,game){                                                                // enemy walkBack
-    //enemy1.body.setSize(25,56) 
-    //console.log(enemy1.data.list.IsInvulnerable = false);
 
     enemy1.setBounce(0, 0)
     var animsName = 'walk'+enemy1.data.list.type;
     enemy1.anims.play(animsName, true)
-    
+
     game.physics.moveToObject(enemy1, target, - (enemy1.data.list.randomValue));
     enemy1.data.list.AttackIsFinish = false
     enemy1.setVelocityY(400);
-    
+
     setAnimListener(enemy1, 'walkBack', ()=>{
         if('walkRunMan' === enemy1.anims.currentAnim.key){
-            //game.physics.moveToObject(enemy1, target,0);
             if(enemy1.anims.currentFrame.index < 10){
                 enemy1.data.list.CounterMove = 2
             }
@@ -3086,16 +2754,10 @@ function enemyWalkBack(enemy1,target,game){                                     
 
 function enemyAttack(enemyone, currentArrow){
     enemyone.setVelocityX(0);
-    // if(enemyone.data.list.health <= 0){
-    //     enemyone.data.list.CounterMove = 4;
-    // }else{
-    // }
     enemyCanDie = true
     var animsName = 'attack'+enemyone.data.list.type;
-    //console.log(animsName);
-//console.log('enemyHealth :'+ enemyone.data.list.health);
     enemyone.anims.play(animsName,true)
-    
+
     setAnimListener(enemyone, 'attack', ()=>{                                                                // attack enemy1
         if('attackEnemy1' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index >= 4 &&
@@ -3104,7 +2766,7 @@ function enemyAttack(enemyone, currentArrow){
             }
             if(enemyone.anims.currentFrame.index === 5){
                 enemyone.data.list.AtkCollide = true
-                
+
                 enemyone.setSize(50,56)
                 if(enemyone.flipX === true){
                     enemyone.setOffset(75, 56)
@@ -3112,7 +2774,6 @@ function enemyAttack(enemyone, currentArrow){
                 if(enemyone.flipX === false){
                     enemyone.setOffset(45, 56)
                 }
-                //enemyone.anims.pause();
 
                 setTimeout(()=>{
                     if(!enemyone.active){ return; }   // ennemi détruit entre-temps
@@ -3126,14 +2787,9 @@ function enemyAttack(enemyone, currentArrow){
             }
         }
         if('attackSpearMan' === enemyone.anims.currentAnim.key){
-            // if(enemyone.anims.currentFrame.index >= 4 &&
-            //     enemyone.anims.currentFrame.index <= 6){
-            //         if(enemyone.flipX === true){enemyone.setVelocityX(200)}
-            //         if(enemyone.flipX === false){enemyone.setVelocityX(-200)}
-            // }
             if(enemyone.anims.currentFrame.index === 5){
                 enemyone.data.list.AtkCollide = true
-                
+
                 enemyone.setSize(60,26)
                 if(enemyone.flipX === true){
                     enemyone.setOffset(115, 90)
@@ -3143,7 +2799,6 @@ function enemyAttack(enemyone, currentArrow){
                 }
                 setTimeout(()=>{
                     if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    //enemyone.anims.pause();
                     enemyone.setSize(24,56)
                     enemyone.data.list.AtkCollide = false
                 },50)
@@ -3270,7 +2925,7 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.AttackIsFinish = true
             }
         }
-        
+
 
     });
 }
@@ -3279,7 +2934,7 @@ function enemyAttackTwo(enemyone){
     var animsName = 'attackTwo'+enemyone.data.list.type;
 
     enemyone.anims.play(animsName,true)
-    
+
     setAnimListener(enemyone, 'attackTwo', ()=>{                                                                
         if('attackTwoAssassin' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index <= 5){
@@ -3290,7 +2945,7 @@ function enemyAttackTwo(enemyone){
             }
             if(enemyone.anims.currentFrame.index >= 6 &&
             enemyone.anims.currentFrame.index <= 7 ){
-                
+
                 enemyone.setVelocityY(0); 
             }
             if(enemyone.anims.currentFrame.index == 8 ){
@@ -3319,19 +2974,11 @@ function enemyAttackTwo(enemyone){
             if(enemyone.anims.currentFrame.index >= 10 ){
                 enemyone.setVelocityY(1800); 
             }
-            // if(enemyone.anims.currentFrame.index >= 11 &&
-            // enemyone.anims.currentFrame.index <= 12 ){
-                
-            //     //enemyone.setVelocityY(0); 
-            // }
+
             if(enemyone.anims.currentFrame.index >= 11 ){
                 enemyone.data.list.AtkCollide = true
 
                 enemyone.setSize(100,73)
-                // setTimeout(()=>{
-                //     enemyone.setSize(24,56)
-                //     enemyone.data.list.AtkCollide = false
-                // },50)
             }
             if(enemyone.anims.currentFrame.index <= 10 ){
                     enemyone.setVelocityX(enemyone.flipX ? 1600 : -1600);
@@ -3363,11 +3010,8 @@ function createArrow(enemy){                                                    
 
     for(var i = 0; i < Arrow.children.entries.length; i++)
     {
-        // if(Arrow.children.entries[i].data.list.id === enemy.data.list.id_arrow)
-        // {
             currentArrow = Arrow.children.entries[i];
             break;
-        // }
     }
 
     if(currentArrow != null)
@@ -3390,21 +3034,18 @@ function createArrow(enemy){                                                    
 }
 
 function enemyKnockBack(enmy){
-//console.log('hello');
 enmy.setVelocityX(0);
 if(enmy.data.list.type != 'box'){
     if(player.data.list.Eject === 0){                                                                           // knock back enemy                                             
-       
+
             enmy.data.list.EnemyIsAttack = false;
             var animsName = 'knockback'+enmy.data.list.type
             enmy.anims.play(animsName,true);
-            //var enemyAction2 = 'knockbackEnemy1';
-            //console.log(animsName);
                 setAnimListener(enmy, 'knockback', ()=>{
                     if(animsName === enmy.anims.currentAnim.key){
 
                         if(enmy.anims.currentFrame.index <= 3){
-                            
+
                             enmy.setVelocityX(0);
                         }
                         if(enmy.anims.currentFrame.index >= 5){ 
@@ -3419,9 +3060,9 @@ if(enmy.data.list.type != 'box'){
         enmy.data.list.EnemyIsAttack = false;
         var animsName2 = 'eject'+enmy.data.list.type
         enmy.anims.play(animsName2,true);
-        
+
         enmy.data.list.CounterMove = 77;
-        
+
             setAnimListener(enmy, 'eject', ()=>{
                 if(animsName2 === enmy.anims.currentAnim.key){
                     if(enmy.anims.currentFrame.index <= 3){
@@ -3448,22 +3089,16 @@ if(enmy.data.list.type != 'box'){
                         enmy.setVelocityX(0)
                         enmy.setBounce(0,0)  
                     }
-                    // if(enmy.anims.currentFrame.index >= 16){
-                    //     enmy.body.checkCollision.left = false;
-                    //     enmy.body.checkCollision.right = false;             
 
-                    // }
                     if(enmy.anims.currentFrame.index >= 20 &&
                         enmy.body.velocity.y === 0){ 
 
                         enmy.data.list.AttackIsFinish = true
                         enmy.setVelocityX(0)
-                        // enmy.body.checkCollision.left = true;
-                        // enmy.body.checkCollision.right = true;
-                        
+
                             if(enmy.data.list.type === 'CrossBow'){
                                 enmy.data.list.CounterMove = 2
-                                
+
                             }else{
                                 enmy.data.list.CounterMove = 0
                                 enmy.data.list.AttackIsFinish = true
@@ -3484,20 +3119,17 @@ if(enmy.data.list.type != 'box'){
                     enmy.setVelocityY(-100)
                 }
                 if(enmy.anims.currentFrame.index >= 6){
-                    // enmy.setVelocityX(0)
-                    // enmy.setVelocityY(0)
                     enmy.data.list.CounterMove = 0;
                     enmy.data.list.AttackIsFinish = true
                 }
             }
         });
     } else if(player.data.list.Eject === 3){
-        // if(enmy.anims.currentAnim.key === 'expulse'+enmy.data.list.type){
             var animsName2 = 'knockback'+enmy.data.list.type;
             enmy.anims.play(animsName2,true);
-    
+
             enmy.data.list.CounterMove = 77;
-    
+
             setAnimListener(enmy, 'knockbackEject3', ()=>{
                 if(animsName2 === enmy.anims.currentAnim.key){
                     if(enmy.anims.currentFrame.index <= 3){
@@ -3514,12 +3146,11 @@ if(enmy.data.list.type != 'box'){
                     }
                 }
             });
-        // }d
     }
 }else{                                                                                              //knock box
     knockBox(enmy);
 }
-    
+
 }
 
 function enemyDie(enmyOne){
@@ -3543,22 +3174,16 @@ function enemyDie(enmyOne){
                 if(enmyOne.anims.currentFrame.index === 10 &&
                     enmyOne.data.list.type === 'box'){
                     enmyOne.data.list.EnemyIsDie = true;
-                    //createCoin(enmyOne)
                     enmyOne.body.destroy();
                     }
-                // if(enmyOne.anims.currentFrame.index === 14){
-                //     setTimeout(()=>{createCoin(enmyOne)},0);
-                //  }
                 if(enmyOne.anims.currentFrame.index >= 14){
                     if(enmyOne.data.list.type === 'Boss'){
-                        //enmyOne.anims.pauseAll();
                         enmyOne.anims.currentFrame.index = 14;
                         gameIsFinish = true;
                     }else{
                         enmyOne.data.list.EnemyIsDie = true;
                     } 
-                    
-                    // enmyOne.body.destroy(); 
+
                 }
             }
         }else{console.log(hittableObject.children.entries);}   
@@ -3573,17 +3198,15 @@ function collisionAtkEnemies(htblObjct,atk){
     slashAtk.setY(player.y)
     comboValue ++;
 
-   
+
     player.data.list.special = player.data.list.special + rageValue;
-    
+
 
     if(player.flipX === true){
-        //htblObjct.flipX = true;
         slashAtk.setX(player.x -100)
     }
     if(player.flipX === false){
         slashAtk.setX(player.x +100)
-        //htblObjct.flipX = false;
     }
 
     slashAtk.anims.play('slashed', true)
@@ -3597,7 +3220,6 @@ function collisionAtkEnemies(htblObjct,atk){
             enemyCanDie = true
         },3000)   
     }else{
-        //htblObjct.flipX = false
         enemyCanDie = true;
     }
     if(htblObjct.data.list.IsInvulnerable === false)
@@ -3609,14 +3231,9 @@ function collisionAtkEnemies(htblObjct,atk){
         setTimeout(()=>{
             player.anims.resume()
             slashAtk.setX(0);
-            //atk.body.enable = true;
         },140)
-        // htblObjct.data.list.health = htblObjct.data.list.health - 1; 
-        //console.log(htblObjct.data.list.health);
-        //console.log(htblObjct.data.list);
     }else{
     }
-    //console.log('kikou');
 }
 
 function knockBox(enmy){
@@ -3627,16 +3244,14 @@ function knockBox(enmy){
         enmy.anims.play({key : 'damageTwo', startFrame : 0},true);
     }
     setAnimListener(enmy, 'knockBox', ()=>{
-        
+
         if(enmy.anims.currentFrame.index === 8){
             enmy.data.list.CounterMove = 0
             enmy.data.list.AttackIsFinish = true
-            //enmy.anims.stop();
         }
         if(enmy.anims.currentFrame.index === 5){
             enmy.data.list.CounterMove = 0
             enmy.data.list.AttackIsFinish = true
-            //enmy.anims.stop();
         }
     });
 
@@ -3645,35 +3260,27 @@ function knockBox(enmy){
 function setCombo(){
 if(comboValue >= 3 && comboValue <= 4){
     Score = Score + 5
-    //comboValue = 0;
 }
 if(comboValue >= 5 && comboValue <= 9){
     Score = Score + 10
-    //comboValue = 0;
 }
 if(comboValue >= 10 && comboValue <= 19){
     Score = Score + 25
-    //comboValue = 0;
 }
 if(comboValue >= 20 && comboValue <= 29){
     Score = Score + 50
-    //comboValue = 0;
 }
 if(comboValue >= 30 && comboValue <= 39){
     Score = Score + 100
-    //comboValue = 0;
 }
 if(comboValue >= 40 && comboValue <= 49){
     Score = Score + 150
-    //comboValue = 0;
 }
 if(comboValue >= 50 && comboValue <= 99){
     Score = Score + 250
-    //comboValue = 0;
 }
 if(comboValue >= 100){
     Score = Score + 500
-    //comboValue = 0;
 }
 return comboValue = 0
 }
@@ -3688,10 +3295,10 @@ function dealEvent(){
         clover.setData('id',3);   
         controlHelp.setFrame(18);
         controlHelp.setVisible(true)
-        
+
         dealMode = false;
-       
-        
+
+
     }else{
         if(dealMode === true){
             controlHelp.setFrame(17);
@@ -3702,7 +3309,6 @@ function uploadScore(username, score) {
     var request = new XMLHttpRequest();
     request.onreadystatechange = function () {
         if (this.readyState == 4 && this.status == 200) {
-            //document.getElementById("test").innerHTML = this.responseText;
             console.log('ok');
             console.log(username + score);
         }
@@ -3717,25 +3323,17 @@ function startGameEvent(){
         if(scoreView){
         }else{
             player.x = 680;
-            //player.x = 10000;
-            //player.y = 890;
-            //player.x = 15000; //mid map
             player.y = 1890;
             playerVelocityX = 270;
             touchesAttack.enabled = true;
-            //player.x = 38000; // boss
-            // player.y = 550;
             spawnDetector.body.position.x = player.x - 390
             spawnDetector.body.position.y = player.y - 240
             startGame = false;
             rageCloud.anims.play('rage',true);
             soundVolume = 1;
-            //swordAir.volume = 0.4;
-            //this.cameras.main.flash();
-            //console.log(cameraPlayer.flashEffect.alpha = 2);
             themeSong.play();
         }
-        
+
     }else{
         if(scoreView === true){
             startGame = true;
@@ -3744,7 +3342,4 @@ function startGameEvent(){
         }
     }
 }
-
-
-
 
