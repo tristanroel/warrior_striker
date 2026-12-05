@@ -76,6 +76,11 @@ var SlashEnemy;       // effet visuel du coup porté par un ennemi
 var spevalue;         // valeur de la jauge spéciale après une attaque spéciale
 
 var comboValue = 0;
+var COMBO_WINDOW_MS = 2000;   // le combo continue tant qu'on touche un ennemi moins de 2 s après le coup précédent
+var lastHitTime = 0;          // moment du dernier coup porté (même horloge que update(time))
+var ATTACK_BUFFER_MS = 200;   // un appui d'attaque un peu trop tôt est gardé en mémoire 200 ms
+var attackBufferUntil = 0;    // l'appui mémorisé expire à ce moment-là (0 = aucun)
+var nowTime = 0;              // horloge de la frame en cours, mise à jour au début de update()
 var comboText;
 var text;  // info command list
 var Score = 0; // Score
@@ -192,6 +197,9 @@ function create(){
     EnterNameIsFinish = false;
     gameIsFinish = false;
     gameOverStartTime = null;
+    comboValue = 0;
+    lastHitTime = 0;
+    attackBufferUntil = 0;
     messageFunTextList = ['pouet','Good!', 'Nice!','Yes!','Great!','Cool!','Perfect!','Graceful!','Nicely Done! ','Impressive!','Remarkable!','Powerful!','Very Nice!!','Excellent!!','Slice!!','RAGE MODE !','Good Job!','Well-Done!','Crush!!','Super!','Spreads!','Really Good!!','Nice Trick!!','Ruthless!','','Nice Butchery!!','YES!!','Technical!','Killings!!','Execution!!','Excessive!!','PrettyDanceStep!!','"Baked-Ham"','FATALITY!!!','Continue?','Rhythmic!!','Nice Synthesis!!','Fatal Sequence!!!','OVERDRIVE!!!','High Velocity!!','Dithirambic!!','You Are Scary!!','Well!!','Right!!','Without Respite!','Tenseiken Slash!!','Finish Them!!','DESTRUCTOR-MODE','Relentless!!','In Mind!!','INSANE!!','Merciless!!!','WhatAreYourLimits!?','BELLISSIMO!!','Tasty!!!!','Still COOL!!','DRY!!','Hard!!!','Impressed!!!','Don\'t Cry Baby!!','','GRANDIOSE!!!','SunlightYellowOverdrive!!','EXPLOSIVE!','DestroyYourEnemies!!','Very Cool!','FeedsYourBladeWithBlood!','Bullying!!!','Too Fast!!','I can\'t Follow!!','Nice Try!!','Easy to Break!','Emotional Damage!!','BURNING!!','Very Well!','Obliterate!!!','Grinding!!','Blade Infusion!!!','Splash!!','Quarter Circle!!','Divide!!','BreezeFromTheAir!!','splits!','Angry Kid!!','BROKEN!!','Without Limit!','UNBELIEVABLE!!','Enraged!!','Delicately!','Strike!','Famous!!','Magic!!','Very Good!','For Honor!!','Deadly Dance!!!','Heroic Madness!!!','Last Breath!!','Twisted Barrel!!','Unlimited!!','Wind Dance!!!','Slash!!','Iron Wall!!','Great Performance!','SUCCESS!!!','Cutting Edge!!','Brilliant!!','Human Blade!!!','Audacious!','Sharpness!!!','SHRED!!','Fatal Blow!!! ','LETHAL!','Quick Destruction!','BURNING!!','Synchronized!!','Pungent!','SPICY!','Efficient!!','Okey!!','COMBO-BREAKER!!!','Deadly!!!','Lethal Shot!!!','SERIOUS SEQUENCE!','You Got It, Baby?!!','Effective!!','CLEAN!!','it\'s not possible!?','OUGISHIPUKOGETSUSAN!','Fast Fury!!!','INTENSE!!','Sword Master!!','Destroy Them All!!','Slices The Universe!!','WAOUH!!!','Rapid Anger','Incredible!!','Marvelous!!','Oh My God!','OneTooMany?!','Unthinkable!!','OWN!!','Gracious!!','MAD!!','Powerful!!','STRONG!!','Fast Combo!!!','HowAreYouToday?','Dance Of Death!!','KILL THEM ALL!!','MASSACRE!!','Beautifull!!','No Time To Die !!!','For Glory!!!','Sensational!!','OK!!!','WonderFull!!!','Gorgeous!','NO MERCY','Excellent!!!','Mesmerizing!!','Quick And Efficient!','HEAVY!!','CumberSome!!!','BERSERKER!!','Crazed!!','Fabulous!!','So Bulky!','Overwhelming!!','OVERKILL!!!','In Trance State!','BIG FLOW!!','High-intensity!!!','Invincible!!','Overly Strong!!!','Amazing!!!','OverPowering!','Hypnotic!!','Stupefying!!','You\'re a GOD!!','Beyond the Limits!', 'CRAZY!!!', 'IMPOSSIBLE!!!','Take My Virginity!!','DIVINE !!','You\'re a MONSTER!!']
     Alphabet = ['end','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','',' Confirm'];
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1516,7 +1524,22 @@ function create(){
 
 function update(time, delta){
 
+    nowTime = time;
     var specialFired = resolveSpecialCombos();                  // attaques spéciales tapées au clavier
+
+    // FIN DU COMBO : plus de COMBO_WINDOW_MS sans toucher d'ennemi -> les points du combo sont encaissés.
+    // (avant : le combo s'arrêtait dès que le joueur restait immobile une seule frame)
+    // Le texte du combo s'estompe pendant les 600 dernières ms pour prévenir le joueur.
+    if(comboValue > 0){
+        var comboRemaining = COMBO_WINDOW_MS - (time - lastHitTime);
+        if(comboRemaining <= 0){
+            setCombo();
+        }else{
+            var comboAlpha = Phaser.Math.Clamp(comboRemaining / 600, 0.3, 1);
+            comboText.setAlpha(comboAlpha);
+            funText.setAlpha(comboAlpha);
+        }
+    }
 
     skyBg.tilePositionX += 0.5;
 
@@ -1869,7 +1892,6 @@ function update(time, delta){
                     player.body.checkCollision.right = true;
                     player.body.checkCollision.left = true;
                     playerCanFall = true;
-                    setCombo()     
                 }
             }
 
@@ -1915,7 +1937,6 @@ function update(time, delta){
                     player.setVelocityY(0);
                     player.anims.play('guard', true);
                     player.data.list.Guard = true;
-                    setCombo()
                     if(dealMode === true){
                         dealEvent();
                 }
@@ -1936,13 +1957,26 @@ function update(time, delta){
         }
         else if(attackPressed){                                                                                 //attack
             gamepadAttack = false;
-            counterMovePlayer++;
+            // counterMovePlayer : 0 = libre, 1 = 1er coup, 2 = suite de la chaîne J,J,J, 999+ = saisie du nom.
+            // Les autres valeurs sont des états (14 garde, 28 knockback, 32-36 spéciales, 53 escalade)
+            // qu'un appui ne doit pas modifier. Avant, chaque appui ajoutait +1 : en martelant J pendant
+            // un Ultra (33), on passait par 35 et on devenait invincible par accident.
+            if(counterMovePlayer < 2 || counterMovePlayer >= 999){
+                counterMovePlayer++;
+            }
             cameraPlayer.shakeEffect.progress = 0                                                   //shaker camera reset
             cameraPlayer.shakeEffect._elapsed = 0
             if(playerInGround){                         //playerInGround = true
-                if(countTest === 2){attackComboThree();}
-                if(counterMovePlayer === 1){attackComboOne();}
-                else if(counterMovePlayer >= 2){attackComboTwo();}
+                if(counterMovePlayer <= 2){
+                    var animBefore = currentAnimKey();
+                    if(countTest === 2){attackComboThree();}
+                    if(counterMovePlayer === 1){attackComboOne();}
+                    else if(counterMovePlayer === 2){attackComboTwo();}
+                    // Appui trop tôt dans la chaîne : rien n'est parti, on le garde en mémoire
+                    if(counterMovePlayer === 2 && currentAnimKey() === animBefore){
+                        attackBufferUntil = time + ATTACK_BUFFER_MS;
+                    }
+                }
                 if(counterMovePlayer >= 999){
 
                     if(NameValueArray.includes('end')){
@@ -1968,11 +2002,34 @@ function update(time, delta){
             }else{                                      //playerInGround = false
                 if(counterMovePlayer === 1){attackJump();}
             }
-        }  
+        }
+        else if(time < attackBufferUntil && playerInGround === true){
+            // BUFFER : rejoue l'appui mémorisé dès que l'enchaînement devient possible
+            var anim = currentAnimKey();
+            if(counterMovePlayer === 0){                                    // chaîne terminée -> nouveau 1er coup
+                counterMovePlayer = 1;
+                attackComboOne();
+                attackBufferUntil = 0;
+            }
+            else if(anim === 'attackOne' && countTest === 1){               // fenêtre du 2e coup ouverte
+                counterMovePlayer = 2;
+                attackComboTwo();
+                attackBufferUntil = 0;
+            }
+            else if(anim === 'attackTwo' && countTest === 2){               // fenêtre du 3e coup ouverte
+                attackComboThree();
+                attackBufferUntil = 0;
+            }
+        }
 }
 
 
 //FUNCTIONS
+
+// Nom de l'animation en cours du joueur (null s'il n'y en a pas)
+function currentAnimKey(){
+    return player.anims.currentAnim ? player.anims.currentAnim.key : null;
+}
 
 // Ajoute un écouteur 'animationupdate' sur un sprite, en REMPLAÇANT celui qui avait déjà été posé
 // au même emplacement (slot). Avant, chaque appel empilait un nouvel écouteur qui n'était jamais
@@ -3193,6 +3250,7 @@ function collisionAtkEnemies(htblObjct,atk){
     atk.setY(0);
     slashAtk.setY(player.y)
     comboValue ++;
+    lastHitTime = nowTime;
 
 
     player.data.list.special = player.data.list.special + rageValue;
