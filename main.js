@@ -131,6 +131,7 @@ var AlphabetCount = 1;
 var NameValueArray;
 var EnterNameIsFinish;
 var gameIsFinish;
+var resolveSpecialCombos = function(){ return false; };  // définie dans create(), appelée au début de update()
 var gameOverStartTime = null;   // moment (ms) où le game over a commencé, null tant que le joueur est en vie
 
 function preload(){
@@ -725,92 +726,76 @@ function create(){
     this.input.keyboard.on('keydown-ZERO', teleportToBoss);
     this.input.keyboard.on('keydown-NUMPAD_ZERO', teleportToBoss);
 
-    this.input.keyboard.on('keycombomatch', function(combo){ //verification du secialAtk entrée
+    // COMBOS CLAVIER
+    // Les combos reconnus pendant une frame sont mis en attente, puis résolus au début de update().
+    // Ça permet de donner la priorité à l'Ultra Slash (Q,S,D,J) sur le Tornado Slash (S,D,J), dont la
+    // manipulation est contenue dans la sienne : avant, les deux partaient sur le même appui de J,
+    // le Tornado consommait 1 barre et l'Ultra n'avait plus assez de jauge pour partir.
+    var pendingCombos = [];
+    this.input.keyboard.on('keycombomatch', function(combo){
+        pendingCombos.push(combo);
+    });
 
+    var isTornado  = function(combo){ return combo === tornadoSlashLeft || combo === tornadoSlashRight; };
+    var isUltra    = function(combo){ return combo === UltraSlashLeft   || combo === UltraSlashRight; };
+    var isShield   = function(combo){ return combo === ShieldAttackLeft || combo === ShieldAttackRight; };
+    var isSpinning = function(combo){ return combo === SpinningSlashL   || combo === SpinningSlashR; };
+
+    // Lance l'attaque spéciale correspondant au combo si les conditions sont remplies.
+    // Renvoie true si l'attaque part.
+    var triggerSpecialCombo = function(combo){
+        var special = player.data.list.special;
         if(playerInGround === true){
-            if(combo.keyCodes == tornadoSlashRight.keyCodes){
-                if(canShoryu === true){
-                    if(player.data.list.special >= 1){
-                        counterMovePlayer = 32;
-                        tornadoSlash();
-                    }
-                }
+            if(isTornado(combo) && canShoryu === true && special >= 1){            // 1 barre
+                counterMovePlayer = 32;
+                tornadoSlash();
+                return true;
             }
-            if(combo.keyCodes == tornadoSlashLeft.keyCodes){
-                if(canShoryu === true){
-                    if(player.data.list.special >= 1){
-                        counterMovePlayer = 32;
-                        tornadoSlash();
-                    }
-                }
+            if(isUltra(combo) && special >= 3){                                     // 3 barres
+                counterMovePlayer = 33;
+                UltraSlash();
+                return true;
             }
-            if(combo.keyCodes == UltraSlashRight.keyCodes){
-                if(player.data.list.special >= 3){
-                    counterMovePlayer = 33;
-                    UltraSlash();
-                }
+            if(isShield(combo) && special >= 2){                                    // 2 barres
+                shieldTackle();
+                counterMovePlayer = 36;
+                return true;
             }
-            if(combo.keyCodes == UltraSlashLeft.keyCodes){
-                if(player.data.list.special >= 3){
-                    counterMovePlayer = 33;
-                    UltraSlash();
-                }
-            }
-            if(combo.keyCodes == ShieldAttackRight.keyCodes){
-                if(player.data.list.special >= 2){
-                    shieldTackle();
-                    counterMovePlayer = 36;
-                }
-            }
-            if(combo.keyCodes == ShieldAttackLeft.keyCodes){
-                if(player.data.list.special >= 2){
-                    shieldTackle();
-                    counterMovePlayer = 36;
-                }
-            }
-            if(combo.keyCodes == SpinningSlashR.keyCodes){
-                    spinningSlash();
-                    counterMovePlayer = 35;
-            }
-            if(combo.keyCodes == SpinningSlashL.keyCodes){
-                if(player.data.list.special >= 2){
-                    spinningSlash();
-                    counterMovePlayer = 35;
-                }
+            if(isSpinning(combo) && special >= 2){                                  // 2 barres (dans les deux sens)
+                spinningSlash();
+                counterMovePlayer = 35;
+                return true;
             }
         }else{
-            if(combo.keyCodes == tornadoSlashRight.keyCodes){
-                if(player.data.list.special >= 2){
-                    counterMovePlayer = 34; //35 apparement
-                    attackintheair = true;
-                    powerAttackJump();
-                }
+            if(isTornado(combo) && special >= 2){                                   // en l'air : Power Attack Jump, 2 barres
+                counterMovePlayer = 34;
+                attackintheair = true;
+                powerAttackJump();
+                return true;
             }
-            if(combo.keyCodes == tornadoSlashLeft.keyCodes){
-                if(player.data.list.special >= 2){
-                    counterMovePlayer = 34; //35 apparement
-                    attackintheair = true;
-                    powerAttackJump();
-                }
-            }
-            if(combo.keyCodes == UltraSlashRight.keyCodes){
-                if(player.data.list.special >= 3){
-                    player.data.list.special++
-                    counterMovePlayer = 33;
-                    UltraSlash();
-                }
-            }
-            if(combo.keyCodes == UltraSlashLeft.keyCodes){
-                if(player.data.list.special >= 3){
-                    player.data.list.special++
-                    counterMovePlayer = 33;
-                    UltraSlash();
-                }
+            if(isUltra(combo) && special >= 3){                                     // en l'air : coûte 2 barres (3 - 1)
+                player.data.list.special++
+                counterMovePlayer = 33;
+                UltraSlash();
+                return true;
             }
         }
+        return false;
+    };
 
-
-    });
+    // Appelée au début de update(). Renvoie true si une attaque spéciale est partie pendant cette frame.
+    resolveSpecialCombos = function(){
+        if(pendingCombos.length === 0){ return false; }
+        var combos = pendingCombos;
+        pendingCombos = [];
+        var ultraMatched = combos.some(isUltra);
+        var fired = false;
+        combos.forEach(function(combo){
+            if(ultraMatched && isTornado(combo)){ return; }                     // l'Ultra est prioritaire
+            if(triggerSpecialCombo(combo)){ fired = true; }
+        });
+        return fired;
+    };
 
     //////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -1531,6 +1516,8 @@ function create(){
 
 function update(time, delta){
 
+    var specialFired = resolveSpecialCombos();                  // attaques spéciales tapées au clavier
+
     skyBg.tilePositionX += 0.5;
 
     healthBar.width = player.data.list.health * 13;
@@ -1940,7 +1927,14 @@ function update(time, delta){
             player.data.list.Guard = false
         }
 
-        if(Phaser.Input.Keyboard.JustDown(touchesAttack) || gamepadAttack === true){                            //attack     
+        var attackPressed = Phaser.Input.Keyboard.JustDown(touchesAttack) || gamepadAttack === true;
+        if(attackPressed && specialFired){
+            // Ce J vient de terminer une manipulation spéciale : pas d'attaque normale en plus
+            // (avant : counterMovePlayer prenait +1, ce qui décalait l'état de l'attaque spéciale,
+            // et un 3e coup de chaîne pouvait remplacer l'attaque spéciale déjà payée)
+            gamepadAttack = false;
+        }
+        else if(attackPressed){                                                                                 //attack
             gamepadAttack = false;
             counterMovePlayer++;
             cameraPlayer.shakeEffect.progress = 0                                                   //shaker camera reset
