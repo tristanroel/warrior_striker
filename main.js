@@ -36,6 +36,8 @@ var startGame; //Boolean
 var scoreView; //Boolean
 var controlHelp;
 var leftkey;
+var downkey;
+var touchesGuard;
 var rightkey;
 var upkey;
 var touchesAttack;    
@@ -76,6 +78,10 @@ var boxSpawn;
 
 var enemyNumberId = 0;
 var colideATK;
+var hittableObject;   // groupe des ennemis et caisses
+var slashAtk;         // effet visuel du coup porté par le joueur
+var SlashEnemy;       // effet visuel du coup porté par un ennemi
+var spevalue;         // valeur de la jauge spéciale après une attaque spéciale
 
 var comboValue = 0;
 var comboText;
@@ -120,6 +126,7 @@ var gameoverSong;
 var swordImpact;
 var swordImpact2;
 var coinImpact;
+var swordAir;
 
 var soundVolume = 0;
 
@@ -344,7 +351,6 @@ function create(){
     });
     
 
-    colideATKEnemy = this.physics.add.group({allowGravity : false})                     // collide attack enemies
 
     Arrow = this.physics.add.group({allowGravity : false})                              // Arrow 
 
@@ -853,12 +859,10 @@ function create(){
 
     // ENTREES CLAVIER
     
-    enterKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER)
     leftkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q);
     rightkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
     upkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
     downkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
-    itemKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K);
     
     touchesAttack = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J); //attack
     touchesAttack.enabled = false;
@@ -1297,7 +1301,7 @@ function create(){
         frameRate: 10,
         //repeat: -1
     });
-    firstAtk = this.anims.create({
+    this.anims.create({
         key: 'attackOne',
         //frames: this.anims.generateFrameNumbers('heroAttack',{frames: [ 0, 1, 2, 3, 4, 5, 6, 6, 6, 6, 6, 6, 6]}),
         frames: this.anims.generateFrameNumbers('hero',{frames: [ 29, 30, 31, 32, 33, 34, 35, 35, 35, 35, 35, 35, 35]}),
@@ -1902,7 +1906,6 @@ function update(time, delta){
         rageCloud.alpha = 0.5;
         specialBar.fillColor = 11620151;
     }
-    countComboFunText = 10;
     
     
     if(GameOver === true){
@@ -2491,7 +2494,7 @@ function attackComboThree(){
 
 function heroLeft(){                                                                                        //left
     player.setVelocityX(-playerVelocityX);
-    playerFlip = player.flipX=true;
+    player.flipX = true;
 
     if(playerInGround === true){
         player.anims.play('runLeft', true);
@@ -2499,7 +2502,7 @@ function heroLeft(){                                                            
 }
 function heroRight(){
     player.setVelocityX(playerVelocityX);
-        playerFlip = player.flipX=false;
+        player.flipX = false;
             
     if(playerInGround === true){
         player.anims.play('runRight', true);
