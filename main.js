@@ -2124,12 +2124,12 @@ function updateDash(){
         speedFactor = 1 - (elapsed - DASH_MOVE_MS) / (DASH_TOTAL_MS - DASH_MOVE_MS);
     }
     player.setVelocityX(dashDir * playerVelocityX * DASH_SPEED * speedFactor);
-    if(nowTime - dashLastGhost >= 30){                                      // image rémanente
+    if(nowTime - dashLastGhost >= 60){                                      // image rémanente (discrète)
         dashLastGhost = nowTime;
         var ghost = currentScene.add.sprite(player.x, player.y, player.texture.key, player.frame.name)
             .setScale(player.scaleX, player.scaleY).setFlipX(player.flipX).setDepth(player.depth)
-            .setTintFill(0x9FD8FF).setAlpha(0.4);
-        currentScene.tweens.add({ targets: ghost, alpha: 0, duration: 200, onComplete: function(){ ghost.destroy(); } });
+            .setTintFill(0x9FD8FF).setAlpha(0.25);
+        currentScene.tweens.add({ targets: ghost, alpha: 0, duration: 150, onComplete: function(){ ghost.destroy(); } });
     }
 }
 
