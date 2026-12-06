@@ -41,10 +41,9 @@ var hitStopTimer = null;
 // DASH : même côté 2 fois (→ → ou ← ←), au sol
 var DASH_STATE = 40;        // valeur de counterMovePlayer pendant le dash
 // (calés sur l'animation 'dash' : 102 pendant 187,5 ms, 136 pendant 62,5 ms, 92 pendant 62,5 ms)
-var DASH_WINDUP_MS = 187;   // élan sur place (frame 102 ×3)
-var DASH_MOVE_MS = 250;     // course à pleine vitesse (frame 136)
+var DASH_MOVE_MS = 250;     // course à pleine vitesse dès le départ (frames 102 ×3 et 136)
 var DASH_TOTAL_MS = 312;    // glissade qui ralentit jusqu'à l'arrêt (frame 92)
-var DASH_SPEED = 6;         // × la vitesse de marche (distance ≈ 25 px × DASH_SPEED)
+var DASH_SPEED = 2.5;       // × la vitesse de marche (distance ≈ 76 px × DASH_SPEED)
 var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
 
 
@@ -2115,16 +2114,12 @@ function startDash(dir){
 
 function updateDash(){
     var elapsed = nowTime - dashStartTime;
-    if(elapsed < DASH_WINDUP_MS){
-        player.setVelocityX(0);                                             // élan sur place (frame 102)
-        return;
-    }
     if(elapsed >= DASH_TOTAL_MS){
         player.setVelocityX(0);
         counterMovePlayer = 0;                                              // fin du dash
         return;
     }
-    var speedFactor = 1;                                                    // pleine vitesse (frame 136)
+    var speedFactor = 1;                                                    // pleine vitesse (frames 102 et 136)
     if(elapsed >= DASH_MOVE_MS){                                            // glissade qui ralentit (frame 92)
         speedFactor = 1 - (elapsed - DASH_MOVE_MS) / (DASH_TOTAL_MS - DASH_MOVE_MS);
     }
