@@ -33,6 +33,27 @@ var cameraPlayer;
 var startGame; //Boolean
 var scoreView; //Boolean
 var controlHelp;
+// PALETTE : couleurs relevées dans le décor (assets/levelOne/Decor2.png), utilisées pour l'interface
+// et les effets ajoutés, pour que tout reste cohérent avec les sprites.
+var PALETTE = {
+    white:      0xFFFFFF,
+    ink:        0x353535,   // gris très sombre
+    slate:      0x424858,   // ardoise sombre
+    grey:       0x46494D,   // gris neutre sombre
+    blueDark:   0x314379,   // bleu nuit
+    bluePale:   0xAABBEE,
+    blueIce:    0xC6D3FB,
+    goldDark:   0x494108,   // rampe dorée, du plus sombre au plus clair
+    goldShadow: 0x70630B,
+    goldMid:    0x97850F,
+    goldWarm:   0xF5BC60,
+    gold:       0xFEE761,
+    red:        0xE4533B,
+};
+// Rampe de l'ennemi doré : à partir de goldShadow (goldDark rendait les armures sombres olive)
+var GOLD_RAMP = [PALETTE.goldShadow, PALETTE.goldMid, PALETTE.goldWarm, PALETTE.gold, PALETTE.white];
+function css(color){ return '#' + ('000000' + color.toString(16)).slice(-6); }   // 0xRRGGBB -> '#rrggbb' (textes)
+
 var dirKeys = {};      // touches de direction : AZERTY (ZQSD), QWERTY (WASD) et flèches
 var touchesGuard;
 var touchesAttack;
@@ -50,7 +71,6 @@ var DASH_ATTACK_STATE = 41; // attaque en dash : J pendant le dash
 // d'un spawner devient doré : plus rapide, plus résistant, mieux récompensé.
 var LEVEL_START_X = 680;            // départ du joueur
 var LEVEL_BOSS_X = 40100;           // entrée de l'arène du boss
-var GOLDEN_TINT = 0xFFC93C;
 var GOLDEN_TYPES = ['Enemy1', 'Assassin', 'SpearMan', 'PoleAxe', 'RunMan'];   // pas d'arbalétrier, caisse ni boss
 var GOLDEN_ANIM_SPEED = 1.4;        // animations 40 % plus rapides (attaques, reculs, rétablissements)
 var GOLDEN_MOVE_SPEED = 1.5;        // déplacements 50 % plus rapides
@@ -227,7 +247,9 @@ function preload(){
 /////////////////////////////////////////////////////////////////////////////////////       CREATE
 function create(){
 
+    buildGoldenEnemyTexture(this);      // depuis enemy.png d'origine (le lancier doré garde sa tunique claire)
     darkenSpearManTunic(this);          // avant les animations, qui gardent une référence aux frames de la texture
+    this.events.on('postupdate', applyGoldenTextures);   // ennemis dorés : texture dorée à chaque frame
 
 
     if(localStorage.getItem('score') === null){
@@ -400,7 +422,7 @@ function create(){
         speed: { min: 180, max: 520 },
         scale: { start: 1.6, end: 0 },
         alpha: { start: 1, end: 0 },
-        tint: [0xffffff, 0xFDCA7F, 0xFFE14D],
+        tint: [PALETTE.white, PALETTE.gold, PALETTE.goldWarm],
         gravityY: 600,
         blendMode: 'ADD',
     });
@@ -453,7 +475,7 @@ function create(){
     gameOverText.setDepth(-2);
     text.setDepth(2);
     funText.setDepth(2);
-    comboPointsText = this.add.text(850,295,'',{ fontFamily : 'PixelFont', color: '#FDCA7F'}).setScrollFactor(0,0).setDepth(2);
+    comboPointsText = this.add.text(850,295,'',{ fontFamily : 'PixelFont', color: css(PALETTE.gold)}).setScrollFactor(0,0).setDepth(2);
     scoreText.setDepth(2);
     personalBestText.setDepth(2);
     comboText.setDepth(2);
@@ -1773,7 +1795,7 @@ function update(time, delta){
                         coinCount = coinCount * GOLDEN_COIN_MULT;
                         Score = Score + GOLDEN_SCORE_BONUS;
                         var bonusText = this.add.text(currentEnemy.x, currentEnemy.y - 80, '+' + GOLDEN_SCORE_BONUS,
-                            { fontFamily: 'PixelFont', fontSize: '24px', color: '#FFC93C' }).setOrigin(0.5).setDepth(1);
+                            { fontFamily: 'PixelFont', fontSize: '24px', color: css(PALETTE.gold) }).setOrigin(0.5).setDepth(1);
                         this.tweens.add({ targets: bonusText, y: bonusText.y - 60, alpha: 0, duration: 1200,
                             onComplete: function(){ bonusText.destroy(); } });
                     }
@@ -2204,7 +2226,7 @@ function updateDash(){
         dashLastGhost = nowTime;
         var ghost = currentScene.add.sprite(player.x, player.y, player.texture.key, player.frame.name)
             .setScale(player.scaleX, player.scaleY).setFlipX(player.flipX).setDepth(player.depth)
-            .setTintFill(0x9FD8FF).setAlpha(0.25);
+            .setTintFill(PALETTE.bluePale).setAlpha(0.25);
         currentScene.tweens.add({ targets: ghost, alpha: 0, duration: 150, onComplete: function(){ ghost.destroy(); } });
     }
 }
@@ -2829,7 +2851,7 @@ function createEnemies(enemySpawner, typeOfEnemy,stopmove){                     
 // remplace 'enemy' et reste en mémoire quand la scène redémarre.
 var SPEARMAN_FIRST_FRAME = 44, SPEARMAN_LAST_FRAME = 59;
 var SPEARMAN_TUNIC_COLOR = [0xFF, 0xA2, 0x14];      // jaune d'origine
-var SPEARMAN_DARK_COLOR  = [0x3E, 0x3A, 0x40];      // couleur sombre
+var SPEARMAN_DARK_COLOR  = [0x46, 0x49, 0x4D];      // couleur sombre (PALETTE.grey)
 function darkenSpearManTunic(scene){
     var texture = scene.textures.get('enemy');
     if(texture.customData.spearmanDarkened){ return; }
@@ -2856,13 +2878,65 @@ function darkenSpearManTunic(scene){
     scene.textures.get('enemy').customData.spearmanDarkened = true;
 }
 
-// Transforme un ennemi en ennemi doré : teinte dorée, paillettes, plus rapide et plus résistant
+// TEXTURE DORÉE DES ENNEMIS ('enemyGolden') : chaque pixel est recoloré selon sa luminosité sur la
+// rampe dorée du décor (GOLD_RAMP), en interpolant entre ses couleurs. Contrairement à une teinte
+// (qui multiplie les couleurs et écrase les ombres), chaque nuance du sprite garde sa propre valeur :
+// le détail est conservé. Les contours très sombres restent tels quels. Fait une seule fois.
+var GOLD_OUTLINE_LUMA = 28;         // en dessous : contour, gardé tel quel
+var GOLD_BRIGHTNESS = 0.6;          // < 1 : éclaircit les tons moyens (le métal sombre des armures reste doré)
+function buildGoldenEnemyTexture(scene){
+    if(scene.textures.exists('enemyGolden')){ return; }
+    var img = scene.textures.get('enemy').getSourceImage();
+    var canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+
+    var lut = [];                                       // luminosité (0-255) -> couleur de la rampe
+    for(var l = 0; l < 256; l++){
+        var t = Math.pow(Math.max(0, l - GOLD_OUTLINE_LUMA) / (255 - GOLD_OUTLINE_LUMA), GOLD_BRIGHTNESS);
+        var pos = t * (GOLD_RAMP.length - 1);
+        var i = Math.min(Math.floor(pos), GOLD_RAMP.length - 2);
+        var f = pos - i;
+        var a = GOLD_RAMP[i], b = GOLD_RAMP[i + 1];
+        lut[l] = [
+            Math.round(((a >> 16) & 255) * (1 - f) + ((b >> 16) & 255) * f),
+            Math.round(((a >> 8) & 255) * (1 - f) + ((b >> 8) & 255) * f),
+            Math.round((a & 255) * (1 - f) + (b & 255) * f),
+        ];
+    }
+
+    var pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    var d = pixels.data;
+    for(var p = 0; p < d.length; p += 4){
+        if(d[p + 3] === 0){ continue; }
+        var luma = Math.round(0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]);
+        if(luma < GOLD_OUTLINE_LUMA){ continue; }
+        var c = lut[luma];
+        d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
+    }
+    ctx.putImageData(pixels, 0, 0);
+    scene.textures.addSpriteSheet('enemyGolden', canvas, { frameWidth: 200, frameHeight: 200 });
+}
+
+// Les animations des ennemis utilisent la texture 'enemy' : à chaque frame, après la mise à jour des
+// animations et avant l'affichage, l'ennemi doré reprend la même frame dans la texture dorée.
+function applyGoldenTextures(){
+    hittableObject.getChildren().forEach(function(enemy){
+        if(enemy.data && enemy.data.list.golden && enemy.texture.key === 'enemy'){
+            enemy.setTexture('enemyGolden', enemy.frame.name);
+        }
+    });
+}
+
+// Transforme un ennemi en ennemi doré : texture dorée, paillettes, plus rapide et plus résistant
 function makeGolden(enemy){
     enemy.setData('golden', true);
     enemy.setData('speedMul', GOLDEN_MOVE_SPEED);
     enemy.setData('health', enemy.data.list.health * GOLDEN_HEALTH_MULT);
     enemy.anims.timeScale = GOLDEN_ANIM_SPEED;
-    enemy.setTint(GOLDEN_TINT);
+    enemy.setTexture('enemyGolden', enemy.frame.name);
 
     var sparkles = currentScene.add.particles('hitSpark').setDepth(1);    // paillettes qui montent autour de lui
     sparkles.createEmitter({
@@ -2874,7 +2948,7 @@ function makeGolden(enemy){
         speedY: { min: -90, max: -40 },
         scale: { start: 1.2, end: 0 },
         alpha: { start: 0.9, end: 0 },
-        tint: [0xFFE14D, 0xFFFFFF, GOLDEN_TINT],
+        tint: [PALETTE.gold, PALETTE.white, PALETTE.goldWarm],
         blendMode: 'ADD',
         emitZone: { source: new Phaser.Geom.Rectangle(-25, -50, 50, 100) },
     });
@@ -3438,9 +3512,7 @@ function hitEffects(target){
 
     target.setTintFill(0xffffff);                                                   // flash blanc
     setTimeout(function(){
-        if(!target.active){ return; }
-        if(target.data && target.data.list.golden){ target.setTint(GOLDEN_TINT); }   // l'ennemi doré reste doré
-        else { target.clearTint(); }
+        if(target.active){ target.clearTint(); }
     }, strong ? 90 : 60);
 
     if(player.flipX){ hitSparkEmitter.setAngle({ min: 120, max: 240 }); }           // étincelles dans le sens du coup
@@ -3596,13 +3668,13 @@ function addToLeaderboard(name, score, flag){
 function createScoreBoardUI(scene){
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
     var board = loadLeaderboard();
-    scoreBoardBg = scene.add.rectangle(750, 440, 751.5, 477, 0x3D3D3D).setScrollFactor(0,0).setDepth(5);
-    scoreBoardTitle = scene.add.text(750, 260, 'HIGH SCORES', style('40px', '#FDCA7F')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    scoreBoardBg = scene.add.rectangle(750, 440, 751.5, 477, PALETTE.slate).setScrollFactor(0,0).setDepth(5);
+    scoreBoardTitle = scene.add.text(750, 260, 'HIGH SCORES', style('40px', css(PALETTE.gold))).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     scoreBoardRows = [];
     scoreBoardFlags = [];
     for(var i = 0; i < LEADERBOARD_SIZE; i++){
         var e = board[i];
-        var color = (i === lastAddedRank) ? '#FDCA7F' : '#ffffff';     // le score qui vient d'être ajouté
+        var color = (i === lastAddedRank) ? css(PALETTE.gold) : '#ffffff';     // le score qui vient d'être ajouté
         var y = 340 + i * 45;
         scoreBoardRows.push(scene.add.text(520, y, (i + 1) + '.', style('28px', color)).setScrollFactor(0,0).setDepth(5));
         scoreBoardRows.push(scene.add.text(600, y, e ? e.name : '----------', style('28px', color)).setScrollFactor(0,0).setDepth(5));
@@ -3692,6 +3764,11 @@ function openEndScreen(){
         return;
     }
     endScreen = 'nameEntry';
+    // Nom de la partie précédente déjà rempli, curseur sur '_' : J le valide directement
+    // (I efface les lettres pour en écrire un autre)
+    var savedName = localStorage.getItem('name') || '';
+    nameSlots = savedName.split('').filter(function(c){ return c !== ' ' && NAME_LETTERS.indexOf(c) !== -1; }).slice(0, NAME_MAX_LENGTH);
+    if(nameSlots.length > 0){ nameLetterIndex = NAME_LETTERS.length - 1; }
     nameLetterTexts.forEach(function(t){ t.setVisible(true); });
     nameHintText.setVisible(true);
     if(gameIsFinish){                                   // la frame de victoire n'a pas de cases
