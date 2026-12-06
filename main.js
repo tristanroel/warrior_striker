@@ -77,6 +77,7 @@ var GOLDEN_MOVE_SPEED = 1.5;        // déplacements 50 % plus rapides
 var GOLDEN_HEALTH_MULT = 2;         // 2x plus de vie
 var GOLDEN_COIN_MULT = 3;           // 3x plus de pièces
 var GOLDEN_SCORE_BONUS = 500;       // points en le battant
+var GOLDEN_AURA_OFFSET = { x: -10, y: -10 };   // position de l'aura par rapport à l'ennemi (comme l'aura de rage du joueur)
 var goldenMarksPassed = 0;          // quarts déjà franchis (0 à 3)
 var goldenQueued = 0;               // ennemis dorés en attente du prochain spawner
 // Attaques au sol que le dash peut interrompre (dash cancel) : chaîne J,J,J (1, 2), Ultra (33),
@@ -160,7 +161,6 @@ var tallyNextAt, tallyStep;
 var FLAG_COUNT = 38;               // Flags.png : drapeaux de 15 x 11 px (frames 0 à 37)
 var flagIndex = 1;                 // drapeau choisi (1 = France par défaut, puis le dernier choisi)
 var nameFlag;                      // drapeau affiché pendant le choix du pays
-var scoreBoardFlags;
 var gameOverText;
 var funText;
 var messageFunText = '';
@@ -203,7 +203,7 @@ var enemyCanDie = false;
 var personalBest;                                               //best score in localStorage
 var GameOver = false;
 // TABLEAU DES SCORES ET SAISIE DU NOM
-var LEADERBOARD_SIZE = 5;          // nombre de scores gardés (dans le localStorage du navigateur)
+var LEADERBOARD_SIZE = 1000;       // nombre de places par catégorie (dans le localStorage du navigateur)
 var NAME_MAX_LENGTH = 10;          // 10 cases sur l'écran de saisie
 var NAME_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';   // la case vide (affichée _) sert à terminer
 var lastAddedRank = -1;            // rang du dernier score ajouté, surligné sur le tableau (-1 = aucun)
@@ -213,6 +213,13 @@ var nameLetterIndex = 0;           // lettre proposée dans la case en cours (in
 var nameBoxes, nameLetterTexts, nameTitleText, nameHintText;
 var scoreBoardBg, scoreBoardTitle, scoreBoardRows, scoreBoardHint;
 var currentScene;                  // la scène, pour pouvoir redémarrer depuis un événement clavier / manette
+// CHRONO (speedrun) : démarre au lancement de la partie, s'arrête à la mort ou quand le boss est vaincu.
+// Seules les parties gagnées comptent pour le tableau TIME ATTACK ; la touche de debug 0 invalide la course.
+var runStartTime = null;           // moment du départ (temps du jeu, ms)
+var runTime = 0;                   // temps de la course (ms)
+var runFinished = false;
+var runInvalid = false;
+var chronoText, tallyTimeText;
 var menuLockUntil = 0;             // écran de fin : appuis ignorés jusqu'à ce moment (performance.now())
 var NAME_SCREEN_LOCK_MS = 1000;    // à l'ouverture de la saisie du nom (les J pour passer le décompte ne valident pas le nom)
 var STEP_LOCK_MS = 400;            // entre deux validations (nom -> pays -> rejouer)
@@ -273,6 +280,10 @@ function create(){
     scoreView = true;                   // le tableau des scores s'affiche avant l'écran titre
     endScreen = null;
     titleShownAt = null;
+    runStartTime = null;
+    runTime = 0;
+    runFinished = false;
+    runInvalid = false;
     goldenMarksPassed = 0;
     goldenQueued = 0;
     currentScene = this;
@@ -488,6 +499,8 @@ function create(){
     Money = 0;
     moneyIcon = this.add.sprite(968, 256, 'hero', 209).setScale(2).setScrollFactor(0,0).setDepth(2);
     moneyText = this.add.text(980, 247, ': 0', { fontFamily : 'PixelFont', color: '#ffffff'}).setScrollFactor(0,0).setDepth(2);
+    // CHRONO : sous le meilleur score
+    chronoText = this.add.text(730, 247, 'TIME ' + formatTime(0), { fontFamily : 'PixelFont', color: '#ffffff'}).setScrollFactor(0,0).setDepth(2);
 
     createEndScreenUI(this);           // saisie du nom (game over / victoire)
     createScoreBoardUI(this);           // tableau des scores (avant l'écran titre)
@@ -842,6 +855,8 @@ function create(){
         resetBlockCounter = 4;
         goldenMarksPassed = 3;                              // pas d'ennemis dorés en file d'attente
         goldenQueued = 0;
+        runInvalid = true;                                  // course non valable pour le TIME ATTACK
+        chronoText.setColor(css(PALETTE.red));
         player.setPosition(40100, 1790);
         player.setVelocity(0, 0);
         spawnDetector.body.position.x = player.x - 390;
@@ -1518,6 +1533,12 @@ function create(){
         frameRate: 15,
         repeat: -1
     });
+    this.anims.create({                                         // aura dorée des ennemis dorés (même animation, texture dorée)
+        key: 'rageGolden',
+        frames: this.anims.generateFrameNumbers('sealGolden',{frames: [40,41,42,43]}),
+        frameRate: 15,
+        repeat: -1
+    });
     this.anims.create({
         key: 'sealflame',
         frames: this.anims.generateFrameNumbers('seal',{frames: [0, 1, 2, 3, 4, 5, 6]}),
@@ -1579,7 +1600,9 @@ function update(time, delta){
     }
 
     scoreText.setText('SCORE : '+ Score);                                                            // maj score
-    moneyText.setText(': ' + Money);                                                                   // maj argent
+    moneyText.setText(': ' + Money);
+    if(runStartTime !== null && !runFinished){ runTime = time - runStartTime; }                      // maj chrono
+    chronoText.setText('TIME ' + formatTime(runTime));                                                                  // maj argent
     gameOverText.setText(' '+ Score + ' ');                                                           // maj score
     personalBestText.setText('YOUR BEST : '+ personalBest);                                          // maj score
     comboText.setText('COMBO X '+ comboValue);                                                       // maj combo
@@ -1628,8 +1651,11 @@ function update(time, delta){
                 if(titleShownAt === null){ titleShownAt = time; }
                 else if(time - titleShownAt >= TITLE_IDLE_MS){
                     scoreView = true;
+                    showBoard('score');
                     setScoreBoardVisible(true);
                 }
+            }else{
+                updateScoreBoard(time);                                 // tableau : pause, défilement, catégorie suivante
             }
         }
         else if(dealMode === true){
@@ -1854,6 +1880,8 @@ function update(time, delta){
         // un écouteur 'animationcomplete' et un setTimeout de 5 s par frame).
         if(gameOverStartTime === null){
             gameOverStartTime = time;
+            if(runStartTime !== null){ runTime = time - runStartTime; }
+            runFinished = true;                                      // le chrono s'arrête (mort ou boss vaincu)
             colideATK.setPosition(-800, 0);                         // retire la zone de coup d'une attaque en cours
             themeSong.stop();
 
@@ -2889,8 +2917,17 @@ function darkenSpearManTunic(scene){
 var GOLD_OUTLINE_LUMA = 28;         // en dessous : contour, gardé tel quel
 var GOLD_BRIGHTNESS = 0.6;          // < 1 : éclaircit les tons moyens (le métal sombre des armures reste doré)
 function buildGoldenEnemyTexture(scene){
-    if(scene.textures.exists('enemyGolden')){ return; }
-    var img = scene.textures.get('enemy').getSourceImage();
+    buildGoldTexture(scene, 'enemy', 'enemyGolden', 200, 200, GOLD_RAMP);
+    buildGoldTexture(scene, 'seal', 'sealGolden', 170, 170, AURA_RAMP);     // aura dorée (frames 40-43, comme l'aura de rage)
+}
+
+// Rampe de l'aura dorée : plus claire (l'aura de rage, rouge et transparente, tomberait dans les tons sombres)
+var AURA_RAMP = [PALETTE.goldWarm, PALETTE.gold, PALETTE.white];
+
+// Copie de la texture srcKey recolorée sur la rampe (selon la luminosité de chaque pixel), en dstKey
+function buildGoldTexture(scene, srcKey, dstKey, frameWidth, frameHeight, ramp){
+    if(scene.textures.exists(dstKey)){ return; }
+    var img = scene.textures.get(srcKey).getSourceImage();
     var canvas = document.createElement('canvas');
     canvas.width = img.width;
     canvas.height = img.height;
@@ -2900,10 +2937,10 @@ function buildGoldenEnemyTexture(scene){
     var lut = [];                                       // luminosité (0-255) -> couleur de la rampe
     for(var l = 0; l < 256; l++){
         var t = Math.pow(Math.max(0, l - GOLD_OUTLINE_LUMA) / (255 - GOLD_OUTLINE_LUMA), GOLD_BRIGHTNESS);
-        var pos = t * (GOLD_RAMP.length - 1);
-        var i = Math.min(Math.floor(pos), GOLD_RAMP.length - 2);
+        var pos = t * (ramp.length - 1);
+        var i = Math.min(Math.floor(pos), ramp.length - 2);
         var f = pos - i;
-        var a = GOLD_RAMP[i], b = GOLD_RAMP[i + 1];
+        var a = ramp[i], b = ramp[i + 1];
         lut[l] = [
             Math.round(((a >> 16) & 255) * (1 - f) + ((b >> 16) & 255) * f),
             Math.round(((a >> 8) & 255) * (1 - f) + ((b >> 8) & 255) * f),
@@ -2921,7 +2958,7 @@ function buildGoldenEnemyTexture(scene){
         d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
     }
     ctx.putImageData(pixels, 0, 0);
-    scene.textures.addSpriteSheet('enemyGolden', canvas, { frameWidth: 200, frameHeight: 200 });
+    scene.textures.addSpriteSheet(dstKey, canvas, { frameWidth: frameWidth, frameHeight: frameHeight });
 }
 
 // Les animations des ennemis utilisent la texture 'enemy' : à chaque frame, après la mise à jour des
@@ -2929,9 +2966,12 @@ function buildGoldenEnemyTexture(scene){
 function applyGoldenTextures(){
     if(!hittableObject || !hittableObject.children){ return; }    // groupe détruit (redémarrage de la scène)
     hittableObject.getChildren().forEach(function(enemy){
-        if(enemy.data && enemy.data.list.golden && enemy.texture.key === 'enemy'){
+        if(!enemy.data || !enemy.data.list.golden){ return; }
+        if(enemy.texture.key === 'enemy'){
             enemy.setTexture('enemyGolden', enemy.frame.name);
         }
+        var aura = enemy.data.list.aura;                // l'aura suit l'ennemi
+        if(aura && aura.active){ aura.setPosition(enemy.x + GOLDEN_AURA_OFFSET.x, enemy.y + GOLDEN_AURA_OFFSET.y); }
     });
 }
 
@@ -2942,6 +2982,13 @@ function makeGolden(enemy){
     enemy.setData('health', enemy.data.list.health * GOLDEN_HEALTH_MULT);
     enemy.anims.timeScale = GOLDEN_ANIM_SPEED;
     enemy.setTexture('enemyGolden', enemy.frame.name);
+
+    // aura dorée, comme l'aura rouge du joueur en rage mode (même animation, même opacité)
+    var aura = currentScene.add.sprite(enemy.x + GOLDEN_AURA_OFFSET.x, enemy.y + GOLDEN_AURA_OFFSET.y, 'sealGolden', 40)
+        .setScale(2).setAlpha(0.5).setDepth(enemy.depth);
+    aura.anims.play('rageGolden', true);
+    enemy.setData('aura', aura);
+    enemy.once('destroy', function(){ aura.destroy(); });
 
     var sparkles = currentScene.add.particles('hitSpark').setDepth(1);    // paillettes qui montent autour de lui
     sparkles.createEmitter({
@@ -3621,11 +3668,7 @@ function dealEvent(){
 function startGameEvent(){
     if(!startGame){ return; }
     if(scoreView){                                      // tableau des scores -> écran titre
-        scoreView = false;
-        lastAddedRank = -1;
-        scoreBoardRows.forEach(function(t){ t.setColor('#ffffff'); });   // plus de surlignage la fois suivante
-        titleShownAt = null;                            // le compte des 10 s repart
-        setScoreBoardVisible(false);
+        leaveScoreBoard();
         return;
     }
     player.x = 680;                                     // écran titre -> partie
@@ -3635,7 +3678,8 @@ function startGameEvent(){
     spawnDetector.body.position.x = player.x - 390
     spawnDetector.body.position.y = player.y - 240
     startGame = false;
-    text.setVisible(false);                             // la ligne du bas (version / manette) reste sur l'accueil
+    runStartTime = nowTime;                             // départ du chrono
+    text.setVisible(false);                            // la ligne du bas (version / manette) reste sur l'accueil
     rageCloud.anims.play('rage',true);
     soundVolume = 1;
     themeSong.play();
@@ -3644,56 +3688,170 @@ function startGameEvent(){
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // TABLEAU DES SCORES (localStorage 'leaderboard' : [{name, score, flag}], du meilleur au moins bon)
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-function loadLeaderboard(){
+// Deux catégories, chacune gardée dans le localStorage :
+//   'leaderboard'     : HIGH SCORES  [{name, score, flag}], du plus grand score au plus petit
+//   'leaderboardTime' : TIME ATTACK  [{name, time, flag}],  du temps le plus court au plus long (boss vaincu)
+var BOARDS = {
+    score: { key: 'leaderboard',     field: 'score', title: 'HIGH SCORES', better: function(a, b){ return a > b; } },
+    time:  { key: 'leaderboardTime', field: 'time',  title: 'TIME ATTACK', better: function(a, b){ return a < b; } },
+};
+var lastAddedTimeRank = -1;         // rang du dernier temps ajouté (surligné)
+
+function loadBoard(category){
+    var b = BOARDS[category];
     try{
-        var data = JSON.parse(localStorage.getItem('leaderboard'));
+        var data = JSON.parse(localStorage.getItem(b.key));
         if(Array.isArray(data)){
-            return data.filter(function(e){ return e && typeof e.name === 'string' && typeof e.score === 'number'; });
+            return data.filter(function(e){ return e && typeof e.name === 'string' && typeof e[b.field] === 'number'; });
         }
     }catch(e){}
     return [];
 }
 
-function qualifiesForLeaderboard(score){
-    if(!(score > 0)){ return false; }
-    var board = loadLeaderboard();
-    return board.length < LEADERBOARD_SIZE || score > board[board.length - 1].score;
+function qualifiesForBoard(category, value){
+    var b = BOARDS[category];
+    var board = loadBoard(category);
+    return board.length < LEADERBOARD_SIZE || b.better(value, board[board.length - 1][b.field]);
 }
 
-function addToLeaderboard(name, score, flag){
-    var board = loadLeaderboard();
-    var entry = { name: name, score: score, flag: flag };
+// Ajoute l'entrée, trie, garde les LEADERBOARD_SIZE meilleures. Renvoie son rang (-1 si hors classement).
+function addToBoard(category, name, value, flag){
+    var b = BOARDS[category];
+    var board = loadBoard(category);
+    var entry = { name: name, flag: flag };
+    entry[b.field] = value;
     board.push(entry);
-    board.sort(function(a, b){ return b.score - a.score; });   // à égalité, l'ancien score reste devant
+    board.sort(function(x, y){ return b.better(x[b.field], y[b.field]) ? -1 : (b.better(y[b.field], x[b.field]) ? 1 : 0); });   // tri stable : à égalité, l'ancien reste devant
     board = board.slice(0, LEADERBOARD_SIZE);
-    lastAddedRank = board.indexOf(entry);
-    localStorage.setItem('leaderboard', JSON.stringify(board));
+    localStorage.setItem(b.key, JSON.stringify(board));
+    return board.indexOf(entry);
 }
+
+// Le score entre au tableau HIGH SCORES (score > 0)
+function qualifiesForLeaderboard(score){
+    return score > 0 && qualifiesForBoard('score', score);
+}
+
+// Le temps entre au tableau TIME ATTACK : boss vaincu, sans la touche de debug
+function timeQualifies(){
+    return gameIsFinish === true && !runInvalid && runTime > 0 && qualifiesForBoard('time', runTime);
+}
+
+// Chrono : 'mm:ss.cc' (ou 'h:mm:ss.cc' au-delà d'une heure)
+function formatTime(ms){
+    var cs = Math.floor(ms / 10) % 100;
+    var s = Math.floor(ms / 1000) % 60;
+    var m = Math.floor(ms / 60000) % 60;
+    var h = Math.floor(ms / 3600000);
+    var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+    return (h > 0 ? h + ':' : '') + pad(m) + ':' + pad(s) + '.' + pad(cs);
+}
+
+// AFFICHAGE : le tableau reste BOARD_HOLD_MS en place, puis défile lentement jusqu'au dernier classé
+// (jusqu'au 1000e), reste BOARD_END_HOLD_MS en bas, puis passe à l'autre catégorie, puis à l'écran titre.
+// Seules quelques lignes existent : elles sont réutilisées pendant le défilement.
+var BOARD_HOLD_MS = 5000;
+var BOARD_SCROLL_SPEED = 40;        // px par seconde
+var BOARD_END_HOLD_MS = 3000;
+var BOARD_ROW_H = 45;
+var BOARD_TOP = 330;                // zone des lignes (coordonnées écran)
+var BOARD_BOTTOM = 585;
+var BOARD_FADE_TOP = 30;            // hauteur du fondu sous le titre
+var BOARD_MIN_ROWS = 10;            // lignes vides affichées tant qu'il y a peu de scores
+var boardCategory = 'score';
+var boardData = [];
+var boardPhaseStart = null, boardEndReachedAt = null;
 
 function createScoreBoardUI(scene){
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
-    var board = loadLeaderboard();
     scoreBoardBg = scene.add.rectangle(750, 440, 751.5, 477, PALETTE.slate).setScrollFactor(0,0).setDepth(5);
-    scoreBoardTitle = scene.add.text(750, 260, 'HIGH SCORES', style('40px', css(PALETTE.gold))).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    scoreBoardTitle = scene.add.text(750, 260, '', style('40px', css(PALETTE.gold))).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     scoreBoardRows = [];
-    scoreBoardFlags = [];
-    for(var i = 0; i < LEADERBOARD_SIZE; i++){
-        var e = board[i];
-        var color = (i === lastAddedRank) ? css(PALETTE.gold) : '#ffffff';     // le score qui vient d'être ajouté
-        var y = 340 + i * 45;
-        scoreBoardRows.push(scene.add.text(520, y, (i + 1) + '.', style('28px', color)).setScrollFactor(0,0).setDepth(5));
-        scoreBoardRows.push(scene.add.text(600, y, e ? e.name : '----------', style('28px', color)).setScrollFactor(0,0).setDepth(5));
-        scoreBoardRows.push(scene.add.text(980, y, e ? String(e.score) : '0', style('28px', color)).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5));
-        if(e && typeof e.flag === 'number' && e.flag >= 0 && e.flag < FLAG_COUNT){   // drapeau du pays (anciens scores : aucun)
-            scoreBoardFlags.push(scene.add.sprite(575, y + 14, 'flags', e.flag).setScale(2).setScrollFactor(0,0).setDepth(5));
-        }
+    var poolSize = Math.ceil((BOARD_BOTTOM - BOARD_TOP) / BOARD_ROW_H) + 2;
+    for(var i = 0; i < poolSize; i++){
+        scoreBoardRows.push({
+            rank:  scene.add.text(570, 0, '', style('28px')).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5),
+            flag:  scene.add.sprite(595, 0, 'flags', 0).setScale(2).setScrollFactor(0,0).setDepth(5),
+            name:  scene.add.text(618, 0, '', style('28px')).setScrollFactor(0,0).setDepth(5),
+            value: scene.add.text(980, 0, '', style('28px')).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5),
+        });
     }
-    scoreBoardHint = scene.add.text(750, 600, 'PRESS J / X', style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    scoreBoardHint = scene.add.text(750, 610, 'PRESS J / X', style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    if(scoreView){ showBoard('score'); }
     setScoreBoardVisible(scoreView);
 }
 
+function showBoard(category){
+    boardCategory = category;
+    boardData = loadBoard(category);
+    boardPhaseStart = null;                             // l'horloge démarre à la 1re mise à jour
+    boardEndReachedAt = null;
+    scoreBoardTitle.setText(BOARDS[category].title);
+    renderBoard(0);
+}
+
+function boardRowCount(){
+    return Math.min(LEADERBOARD_SIZE, Math.max(boardData.length, BOARD_MIN_ROWS));
+}
+
+function renderBoard(offset){
+    var highlight = (boardCategory === 'score') ? lastAddedRank : lastAddedTimeRank;
+    var first = Math.floor(offset / BOARD_ROW_H);
+    var rows = boardRowCount();
+    var field = BOARDS[boardCategory].field;
+    scoreBoardRows.forEach(function(row, k){
+        var index = first + k;
+        var y = BOARD_TOP + index * BOARD_ROW_H - offset;
+        var visible = scoreView && index < rows && y > BOARD_TOP - BOARD_FADE_TOP && y < BOARD_BOTTOM;
+        [row.rank, row.flag, row.name, row.value].forEach(function(o){ o.setVisible(visible); });
+        if(!visible){ return; }
+        // fondu près des bords de la zone
+        var alpha = Phaser.Math.Clamp(Math.min((y - (BOARD_TOP - BOARD_FADE_TOP)) / BOARD_FADE_TOP, (BOARD_BOTTOM - y) / BOARD_ROW_H), 0, 1);
+        var e = boardData[index];
+        var color = (index === highlight) ? css(PALETTE.gold) : '#ffffff';
+        row.rank.setText((index + 1) + '.').setY(y).setColor(color).setAlpha(alpha);
+        row.name.setText(e ? e.name : '----------').setY(y).setColor(color).setAlpha(alpha);
+        var value = e ? (field === 'time' ? formatTime(e.time) : String(e.score)) : (field === 'time' ? '--:--.--' : '0');
+        row.value.setText(value).setY(y).setColor(color).setAlpha(alpha);
+        var hasFlag = e && typeof e.flag === 'number' && e.flag >= 0 && e.flag < FLAG_COUNT;
+        row.flag.setVisible(!!hasFlag);
+        if(hasFlag){ row.flag.setFrame(e.flag).setY(y + 14).setAlpha(alpha); }
+    });
+}
+
+// Appelée à chaque frame tant que le tableau est affiché
+function updateScoreBoard(time){
+    if(boardPhaseStart === null){ boardPhaseStart = time; }
+    var maxOffset = Math.max(0, boardRowCount() * BOARD_ROW_H - (BOARD_BOTTOM - BOARD_TOP));
+    var elapsed = time - boardPhaseStart;
+    var offset = 0;
+    if(elapsed > BOARD_HOLD_MS){
+        offset = Math.min(maxOffset, (elapsed - BOARD_HOLD_MS) / 1000 * BOARD_SCROLL_SPEED);
+    }
+    renderBoard(offset);
+    if(elapsed > BOARD_HOLD_MS && offset >= maxOffset){
+        if(boardEndReachedAt === null){ boardEndReachedAt = time; }
+        if(time - boardEndReachedAt >= BOARD_END_HOLD_MS){
+            if(boardCategory === 'score'){ showBoard('time'); }
+            else { leaveScoreBoard(); }                 // les deux tableaux vus : écran titre
+        }
+    }
+}
+
+// Tableau des scores -> écran titre
+function leaveScoreBoard(){
+    scoreView = false;
+    lastAddedRank = -1;
+    lastAddedTimeRank = -1;
+    titleShownAt = null;                                // le compte des 10 s repart
+    setScoreBoardVisible(false);
+}
+
 function setScoreBoardVisible(visible){
-    [scoreBoardBg, scoreBoardTitle, scoreBoardHint].concat(scoreBoardRows, scoreBoardFlags).forEach(function(obj){ obj.setVisible(visible); });
+    [scoreBoardBg, scoreBoardTitle, scoreBoardHint].forEach(function(obj){ obj.setVisible(visible); });
+    if(!visible){
+        scoreBoardRows.forEach(function(row){ [row.rank, row.flag, row.name, row.value].forEach(function(o){ o.setVisible(false); }); });
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -3724,6 +3882,9 @@ function createEndScreenUI(scene){
     tallyIcon = scene.add.sprite(578, 598, 'hero', 209).setScale(3).setScrollFactor(0,0).setDepth(4).setVisible(false);
     tallyText = scene.add.text(596, 582, '', { fontFamily: 'PixelFont', fontSize: '32px', color: '#ffffff' })
         .setScrollFactor(0,0).setDepth(4).setVisible(false);
+    // temps de la course, à droite des pièces (victoire seulement)
+    tallyTimeText = scene.add.text(760, 582, '', { fontFamily: 'PixelFont', fontSize: '32px', color: '#ffffff' })
+        .setScrollFactor(0,0).setDepth(4).setVisible(false);
 }
 
 var NAME_HINT = 'UP/DOWN : LETTER\nJ : OK\nI : DELETE\n_ + J : END';
@@ -3738,6 +3899,9 @@ function startTally(time){
     tallyText.setText(': ' + Money);
     tallyIcon.setVisible(true);
     tallyText.setVisible(true);
+    if(gameIsFinish){                                   // victoire : temps de la course (* : touche de debug utilisée)
+        tallyTimeText.setText('TIME ' + formatTime(runTime) + (runInvalid ? ' *' : '')).setVisible(true);
+    }
 }
 
 function updateTally(time){
@@ -3765,7 +3929,7 @@ function openEndScreen(){
     nameSlots = [];
     nameLetterIndex = 0;
     menuLockUntil = performance.now() + NAME_SCREEN_LOCK_MS;
-    if(!qualifiesForLeaderboard(Score)){
+    if(!qualifiesForLeaderboard(Score) && !timeQualifies()){
         endScreen = 'waitRestart';
         return;
     }
@@ -3811,7 +3975,8 @@ function finishNameEntry(){
     var name = nameSlots.join('');
     localStorage.setItem('name', name);
     localStorage.setItem('flag', flagIndex);
-    addToLeaderboard(name, Number(Score), flagIndex);
+    if(qualifiesForLeaderboard(Score)){ lastAddedRank = addToBoard('score', name, Number(Score), flagIndex); }
+    if(timeQualifies()){ lastAddedTimeRank = addToBoard('time', name, Math.round(runTime), flagIndex); }
     nameFlag.setAlpha(1);
     nameHintText.setText('J : REPLAY');
     endScreen = 'waitRestart';
