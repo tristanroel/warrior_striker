@@ -249,6 +249,7 @@ function preload(){
 
     this.load.spritesheet('hero', 'assets/Sprites/hero.png',{frameWidth: 170, frameHeight: 170});
     this.load.spritesheet('heroBigIdle', 'assets/Sprites/heroBigIdle.png',{frameWidth: 170, frameHeight: 170});   // pose à l'arrêt avec l'épée massive
+    this.load.image('bigSwordPlanted', 'assets/Sprites/bigSwordPlanted.png');   // épée massive plantée au début du niveau
 
     this.load.spritesheet('enemy', 'assets/Sprites/enemy.png',{frameWidth: 200, frameHeight: 200});
     this.load.spritesheet('theEnemyBoss', 'assets/Sprites/boss1.png',{frameWidth: 288, frameHeight: 288});
@@ -362,6 +363,7 @@ function create(){
     const newPlatform     = createLevelLayer('Ground',           true,  true);
     CrossPlatform         = createLevelLayer('CrossGround',      true,  true);
     createLevelLayer('Decors', false, true).setDepth(1);
+    addPlantedSword(this, newPlatform);  // épée massive plantée dans le sol, au début du niveau
 
     this.sys.animatedTiles.init(map);
 
@@ -3169,6 +3171,22 @@ function buildBigSwordTexture(scene){
     }
     ctx.putImageData(pixels, 0, 0);
     scene.textures.addSpriteSheet('heroBig', canvas, { frameWidth: F, frameHeight: F });
+}
+
+// Épée massive plantée dans le sol au début du niveau (décor, assets/Sprites/bigSwordPlanted.png) :
+// posée sur le premier sol solide de sa colonne, enfoncée de PLANTED_SWORD_SINK px. Elle passe devant le
+// terrain, derrière le joueur et derrière les herbes du calque 'Decors' (profondeur 1).
+var PLANTED_SWORD_X = 950;
+var PLANTED_SWORD_SINK = 8;
+function addPlantedSword(scene, groundLayer){
+    var tx = groundLayer.worldToTileX(PLANTED_SWORD_X);
+    var groundY = null;
+    for(var ty = 0; ty < groundLayer.layer.height; ty++){
+        var tile = groundLayer.getTileAt(tx, ty);
+        if(tile && tile.collides){ groundY = groundLayer.tileToWorldY(ty); break; }
+    }
+    if(groundY === null){ return null; }
+    return scene.add.image(PLANTED_SWORD_X, groundY + PLANTED_SWORD_SINK, 'bigSwordPlanted').setOrigin(0.5, 1).setScale(2);
 }
 
 // Les animations du joueur utilisent 'hero' : avec l'épée massive, il reprend la même frame dans 'heroBig'
