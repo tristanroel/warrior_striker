@@ -264,6 +264,7 @@ function create(){
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyGoldenTextures); }, this);
     recolorPurpleTrail(this);           // traînée violette de l'attaque en l'air -> bleue, avant les animations
     buildBigSwordTexture(this);         // épée massive (touche 0)
+    buildBigSwordStance(this);          // épée massive : pose à l'arrêt et en marche
     bigSword = false;
     this.events.on('postupdate', applyBigSwordTexture);
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyBigSwordTexture); }, this);
@@ -3057,6 +3058,54 @@ function buildBigSwordTexture(scene){
         }
     };
 
+    // Axe de la lame (direction principale du nuage de pixels violets). La poignée est l'extrémité la plus
+    // proche de (gx, gy) : la garde, ou le centre du corps si la garde est cachée. null si pas de lame.
+    var findBlade = function(blade, gx, gy, hasGuard){
+        if(blade.length < 8){ return null; }
+        var mx = 0, my = 0;
+        blade.forEach(function(p){ mx += p[0]; my += p[1]; });
+        mx /= blade.length; my /= blade.length;
+        var sxx = 0, syy = 0, sxy = 0;
+        blade.forEach(function(p){ var dx = p[0] - mx, dy = p[1] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+        var angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+        var tr = sxx + syy, det = sxx * syy - sxy * sxy;
+        var l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = tr - l1;
+        if(l1 < 3.5 * Math.max(l2, 0.5)){ return null; }         // pas assez allongé : ce n'est pas une lame
+        var ux = Math.cos(angle), uy = Math.sin(angle);
+        var a0 = Infinity, a1 = -Infinity;
+        blade.forEach(function(p){ var a = (p[0] - mx) * ux + (p[1] - my) * uy; a0 = Math.min(a0, a); a1 = Math.max(a1, a); });
+        var e0x = mx + ux * a0, e0y = my + uy * a0, e1x = mx + ux * a1, e1y = my + uy * a1;
+        var d0 = Math.hypot(gx - e0x, gy - e0y), d1 = Math.hypot(gx - e1x, gy - e1y);
+        if(hasGuard && Math.min(d0, d1) > 14){ return null; }  // garde trop loin : lame non reconnue
+        if(d0 >= d1){ ux = -ux; uy = -uy; }                     // u va de la poignée vers la pointe
+        return { hx: d0 < d1 ? e0x : e1x, hy: d0 < d1 ? e0y : e1y, ux: ux, uy: uy, len: (a1 - a0 + 1) * BIG_SWORD_LENGTH };
+    };
+
+    // Grande lame d'acier le long de l'axe : contour sombre, gouttière centrale, pointe arrondie,
+    // puis une garde rouge en travers, comme sur heroBigIdle.png
+    var drawBlade = function(fx, fy, s){
+        var nx = -s.uy, ny = s.ux, len = s.len, half = BIG_SWORD_HALF_WIDTH;
+        for(var y2 = 0; y2 < F; y2++){
+            for(var x2 = 0; x2 < F; x2++){
+                var qa = (x2 - s.hx) * s.ux + (y2 - s.hy) * s.uy;
+                if(qa < -2.5 || qa > len){ continue; }
+                var qb = Math.abs((x2 - s.hx) * nx + (y2 - s.hy) * ny);
+                var di = ((fy + y2) * W + fx + x2) * 4;
+                if(qa < 0){                                     // garde
+                    if(qb > half + 2){ continue; }
+                    setColor(di, (qa < -2 || qa > -0.5 || qb > half + 1) ? BIG_SWORD_COLORS.guardDark : BIG_SWORD_COLORS.guard);
+                    continue;
+                }
+                var tipStart = len - half;                      // pointe arrondie
+                var w = qa < tipStart ? half : Math.sqrt(Math.max(0, half * half - (qa - tipStart) * (qa - tipStart)));
+                if(qb > w){ continue; }
+                var c = (qb > w - 1.1) ? BIG_SWORD_COLORS.outline
+                      : (qb < 0.9 && qa < len - half - 2) ? BIG_SWORD_COLORS.fuller : BIG_SWORD_COLORS.steel;
+                setColor(di, c);
+            }
+        }
+    };
+
     for(var fy = 0; fy + F <= H; fy += F){
         for(var fx = 0; fx + F <= W; fx += F){
             var blade = [], guard = [], trail = new Uint8Array(F * F), trailCount = 0;
@@ -3068,59 +3117,37 @@ function buildBigSwordTexture(scene){
                     else if(isTrail(i)){ trail[y * F + x] = 1; trailCount++; }
                 }
             }
-            if(guard.length === 0){ continue; }
-            var gx = 0, gy = 0;
+            if(guard.length === 0 && blade.length === 0){ continue; }
+            var gx = 0, gy = 0;                                 // centre de la garde (pixels orange)
             guard.forEach(function(p){ gx += p[0]; gy += p[1]; });
-            gx /= guard.length; gy /= guard.length;
-            if(trailCount >= 20){ scaleTrail(fx, fy, gx, gy, trail); }
+            if(guard.length > 0){ gx /= guard.length; gy /= guard.length; }
+            else{                                               // garde cachée : centre du corps
+                var body = 0;
+                for(var by = 0; by < F; by++){
+                    for(var bx = 0; bx < F; bx++){
+                        var bi = ((fy + by) * W + fx + bx) * 4;
+                        if(src[bi + 3] === 255 && !isBlade(bi) && !trail[by * F + bx]){ gx += bx; gy += by; body++; }
+                    }
+                }
+                if(body > 0){ gx /= body; gy /= body; }
+            }
+            var sword = findBlade(blade, gx, gy, guard.length > 0);
+            // la traînée s'agrandit depuis la garde ; si elle est cachée, depuis la poignée de la lame
+            if(trailCount >= 20){
+                if(guard.length > 0){ scaleTrail(fx, fy, gx, gy, trail); }
+                else if(sword){ scaleTrail(fx, fy, sword.hx, sword.hy, trail); }
+            }
             guard.forEach(function(p){                          // garde et pommeau : rouge, comme heroBigIdle
                 var gi = ((fy + p[1]) * W + fx + p[0]) * 4;
                 setColor(gi, hex(gi) === 'FF5722' ? BIG_SWORD_COLORS.guardDark : BIG_SWORD_COLORS.guard);
             });
-            if(blade.length < 8){ continue; }
-            // axe de la lame : direction principale du nuage de pixels violets
-            var mx = 0, my = 0;
-            blade.forEach(function(p){ mx += p[0]; my += p[1]; });
-            mx /= blade.length; my /= blade.length;
-            var sxx = 0, syy = 0, sxy = 0;
-            blade.forEach(function(p){ var dx = p[0] - mx, dy = p[1] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
-            var angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
-            var tr = sxx + syy, det = sxx * syy - sxy * sxy;
-            var l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = tr - l1;
-            if(l1 < 6 * Math.max(l2, 0.5)){ continue; }      // pas assez allongé : ce n'est pas une lame
-            var ux = Math.cos(angle), uy = Math.sin(angle);
-            var a0 = Infinity, a1 = -Infinity;
-            blade.forEach(function(p){ var a = (p[0] - mx) * ux + (p[1] - my) * uy; a0 = Math.min(a0, a); a1 = Math.max(a1, a); });
-            // la garde est à l'extrémité la plus proche des pixels orange
-            var e0x = mx + ux * a0, e0y = my + uy * a0, e1x = mx + ux * a1, e1y = my + uy * a1;
-            var d0 = Math.hypot(gx - e0x, gy - e0y), d1 = Math.hypot(gx - e1x, gy - e1y);
-            if(Math.min(d0, d1) > 14){ continue; }            // garde trop loin : lame non reconnue
-            var hx = d0 < d1 ? e0x : e1x, hy = d0 < d1 ? e0y : e1y;
-            if(d0 >= d1){ ux = -ux; uy = -uy; }               // u va de la garde vers la pointe
-            var nx = -uy, ny = ux;
-            // nouvelle lame d'acier le long du même axe : contour sombre, gouttière centrale, pointe arrondie,
-            // puis une garde rouge en travers, comme sur heroBigIdle.png
-            var len = (a1 - a0 + 1) * BIG_SWORD_LENGTH;
-            var half = BIG_SWORD_HALF_WIDTH;
-            for(var y2 = 0; y2 < F; y2++){
-                for(var x2 = 0; x2 < F; x2++){
-                    var qa = (x2 - hx) * ux + (y2 - hy) * uy;
-                    if(qa < -2.5 || qa > len){ continue; }
-                    var qb = Math.abs((x2 - hx) * nx + (y2 - hy) * ny);
-                    var di = ((fy + y2) * W + fx + x2) * 4;
-                    if(qa < 0){                                     // garde
-                        if(qb > half + 2){ continue; }
-                        setColor(di, (qa < -2 || qa > -0.5 || qb > half + 1) ? BIG_SWORD_COLORS.guardDark : BIG_SWORD_COLORS.guard);
-                        continue;
-                    }
-                    var tipStart = len - half;                      // pointe arrondie
-                    var w = qa < tipStart ? half : Math.sqrt(Math.max(0, half * half - (qa - tipStart) * (qa - tipStart)));
-                    if(qb > w){ continue; }
-                    var c = (qb > w - 1.1) ? BIG_SWORD_COLORS.outline
-                          : (qb < 0.9 && qa < len - half - 2) ? BIG_SWORD_COLORS.fuller : BIG_SWORD_COLORS.steel;
-                    setColor(di, c);
-                }
-            }
+            // les pixels violets d'origine passent aux couleurs de l'acier (si la lame n'est pas redessinée,
+            // ou là où la nouvelle lame ne les recouvre pas)
+            blade.forEach(function(p){
+                var pi = ((fy + p[1]) * W + fx + p[0]) * 4;
+                setColor(pi, hex(pi) === '9575CD' ? BIG_SWORD_COLORS.outline : BIG_SWORD_COLORS.steel);
+            });
+            if(sword){ drawBlade(fx, fy, sword); }
         }
     }
     ctx.putImageData(pixels, 0, 0);
@@ -3128,12 +3155,87 @@ function buildBigSwordTexture(scene){
 }
 
 // Les animations du joueur utilisent 'hero' : avec l'épée massive, il reprend la même frame dans 'heroBig'
-// À l'arrêt (anim 'idle', frames 0 à 3 de hero), il prend la pose de heroBigIdle (mêmes numéros de frame).
+// À l'arrêt et en marche (frames 0 à 11 de hero), il tient l'épée comme sur heroBigIdle : texture 'heroBigStance'.
+var BIG_SWORD_STANCE_ANIMS = ['idle', 'runRight', 'runLeft'];
 function applyBigSwordTexture(){
     if(!bigSword || !player || !player.active){ return; }
-    var idle = player.anims.currentAnim && player.anims.currentAnim.key === 'idle';
-    var wanted = idle ? 'heroBigIdle' : 'heroBig';
+    var stance = player.anims.currentAnim && BIG_SWORD_STANCE_ANIMS.indexOf(player.anims.currentAnim.key) >= 0;
+    var wanted = stance ? 'heroBigStance' : 'heroBig';
     if(player.texture.key !== wanted){ player.setTexture(wanted, player.frame.name); }
+}
+
+// 'heroBigStance' : frames 0 à 3 = heroBigIdle ; frames 4 à 11 = la marche de hero, dont on garde les
+// jambes (sous BIG_STANCE_CUT) et à laquelle on met le buste et l'épée de la pose heroBigIdle,
+// recalés sur la position de la tête de chaque frame de marche.
+var BIG_STANCE_CUT = 99;                // première ligne des jambes dans la frame
+var BIG_STANCE_POSE_FRAME = 2;          // la frame de heroBigIdle qui sert de modèle
+var BIG_STANCE_SWORD = ['54575D', '9AACB6', '83808A', 'B24B56', '794F4A'];
+function buildBigSwordStance(scene){
+    if(scene.textures.exists('heroBigStance')){ return; }
+    var F = 170;
+    var read = function(img, sx, sy){
+        var c = document.createElement('canvas');
+        c.width = F; c.height = F;
+        var cx = c.getContext('2d');
+        cx.drawImage(img, sx, sy, F, F, 0, 0, F, F);
+        return cx.getImageData(0, 0, F, F).data;
+    };
+    var idleImg = scene.textures.get('heroBigIdle').getSourceImage();
+    var heroImg = scene.textures.get('hero').getSourceImage();
+    var heroCols = Math.floor(heroImg.width / F);
+    var pose = read(idleImg, BIG_STANCE_POSE_FRAME * F, 0);
+    var hexAt = function(d, i){ return ((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).toUpperCase().padStart(6, '0'); };
+    var poseUpper = function(x, y){                     // buste et épée de la pose
+        if(x < 0 || y < 0 || x >= F || y >= F){ return false; }
+        var i = (y * F + x) * 4;
+        if(pose[i + 3] === 0){ return false; }
+        return y < BIG_STANCE_CUT || BIG_STANCE_SWORD.indexOf(hexAt(pose, i)) >= 0;
+    };
+
+    var canvas = document.createElement('canvas');
+    canvas.width = 12 * F;
+    canvas.height = F;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(idleImg, 0, 0, 4 * F, F, 0, 0, 4 * F, F);
+    for(var f = 4; f <= 11; f++){
+        var walk = read(heroImg, (f % heroCols) * F, Math.floor(f / heroCols) * F);
+        // décalage (dx, dy) qui superpose le mieux la tête de la pose à celle de la frame de marche
+        var best = { score: -1, dx: 0, dy: 0 };
+        for(var dy = -6; dy <= 6; dy++){
+            for(var dx = -8; dx <= 8; dx++){
+                var score = 0;
+                for(var y = 40; y < 80; y++){
+                    for(var x = 55; x < 120; x++){
+                        var wi = ((y + dy) * F + x + dx) * 4, pi = (y * F + x) * 4;
+                        if(pose[pi + 3] === 0 || x + dx < 0 || x + dx >= F){ continue; }
+                        if(walk[wi + 3] !== 0 && walk[wi] === pose[pi] && walk[wi + 1] === pose[pi + 1] && walk[wi + 2] === pose[pi + 2]){ score++; }
+                    }
+                }
+                if(score > best.score){ best = { score: score, dx: dx, dy: dy }; }
+            }
+        }
+        var out = ctx.createImageData(F, F);
+        var o = out.data;
+        var copy = function(di, s, si){ o[di] = s[si]; o[di + 1] = s[si + 1]; o[di + 2] = s[si + 2]; o[di + 3] = s[si + 3]; };
+        for(var y2 = BIG_STANCE_CUT + best.dy; y2 < F; y2++){        // jambes de la marche
+            if(y2 < 0){ continue; }
+            for(var x2 = 0; x2 < F; x2++){
+                var wi2 = (y2 * F + x2) * 4;
+                var h = hexAt(walk, wi2);
+                if(walk[wi2 + 3] === 0 || BIG_SWORD_BLADE.indexOf(h) >= 0 || BIG_SWORD_GUARD.indexOf(h) >= 0){ continue; }
+                copy(wi2, walk, wi2);
+            }
+        }
+        for(var y3 = 0; y3 < F; y3++){                                 // buste et épée de la pose, recalés
+            for(var x3 = 0; x3 < F; x3++){
+                var px = x3 - best.dx, py = y3 - best.dy;
+                if(!poseUpper(px, py)){ continue; }
+                copy((y3 * F + x3) * 4, pose, (py * F + px) * 4);
+            }
+        }
+        ctx.putImageData(out, f * F, 0);
+    }
+    scene.textures.addSpriteSheet('heroBigStance', canvas, { frameWidth: F, frameHeight: F });
 }
 
 // La traînée violette de l'attaque spéciale en l'air (frames 82 à 90) devient bleue comme les autres.
@@ -3192,7 +3294,7 @@ function toggleBigSword(){
     }else{
         colideATK.setSize(100, 100);
         colideATK.body.setSize(100, 100);
-        if(player.texture.key === 'heroBig' || player.texture.key === 'heroBigIdle'){ player.setTexture('hero', player.frame.name); }
+        if(player.texture.key === 'heroBig' || player.texture.key === 'heroBigStance'){ player.setTexture('hero', player.frame.name); }
     }
 }
 
