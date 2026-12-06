@@ -152,6 +152,8 @@ var nameLetterIndex = 0;           // lettre proposée dans la case en cours (in
 var nameBoxes, nameLetterTexts, nameTitleText, nameHintText;
 var scoreBoardBg, scoreBoardTitle, scoreBoardRows, scoreBoardHint;
 var currentScene;                  // la scène, pour pouvoir redémarrer depuis un événement clavier / manette
+var TITLE_IDLE_MS = 10000;         // écran titre sans lancer la partie pendant 10 s -> retour au tableau des scores
+var titleShownAt = null;           // moment où l'écran titre s'est affiché
 var gameIsFinish;
 var resolveSpecialCombos = function(){ return false; };  // définie dans create(), appelée au début de update()
 var gameOverStartTime = null;   // moment (ms) où le game over a commencé, null tant que le joueur est en vie
@@ -200,6 +202,7 @@ function create(){
     startGame = true;
     scoreView = true;                   // le tableau des scores s'affiche avant l'écran titre
     endScreen = null;
+    titleShownAt = null;
     currentScene = this;
     attackintheair = false;
     counterMovePlayer = 0;
@@ -1465,6 +1468,13 @@ function update(time, delta){
         if(startGame === true){
             controlHelp.setVisible(true)
             controlHelp.anims.play('HomeAnim', true)
+            if(!scoreView){                                             // écran titre : au bout de 10 s, le tableau revient
+                if(titleShownAt === null){ titleShownAt = time; }
+                else if(time - titleShownAt >= TITLE_IDLE_MS){
+                    scoreView = true;
+                    setScoreBoardVisible(true);
+                }
+            }
         }
         else if(dealMode === true){
             controlHelp.setVisible(true)
@@ -3138,32 +3148,26 @@ function knockBox(enmy){
 
 }
 
+// Points d'un combo, encaissés à sa fin : nombre de coups × multiplicateur du palier atteint.
+// (avant : un bonus fixe par palier, ex. 50 points pour un combo de 20 coups ; maintenant 20 × 8 = 160)
+var COMBO_TIERS = [
+    { minHits: 100, multiplier: 25 },
+    { minHits: 50,  multiplier: 15 },
+    { minHits: 30,  multiplier: 10 },
+    { minHits: 20,  multiplier: 8 },
+    { minHits: 10,  multiplier: 5 },
+    { minHits: 5,   multiplier: 3 },
+    { minHits: 3,   multiplier: 2 },
+];
+function comboPoints(hits){
+    for(var i = 0; i < COMBO_TIERS.length; i++){
+        if(hits >= COMBO_TIERS[i].minHits){ return hits * COMBO_TIERS[i].multiplier; }
+    }
+    return 0;                                           // moins de 3 coups : pas de bonus
+}
 function setCombo(){
-if(comboValue >= 3 && comboValue <= 4){
-    Score = Score + 5
-}
-if(comboValue >= 5 && comboValue <= 9){
-    Score = Score + 10
-}
-if(comboValue >= 10 && comboValue <= 19){
-    Score = Score + 25
-}
-if(comboValue >= 20 && comboValue <= 29){
-    Score = Score + 50
-}
-if(comboValue >= 30 && comboValue <= 39){
-    Score = Score + 100
-}
-if(comboValue >= 40 && comboValue <= 49){
-    Score = Score + 150
-}
-if(comboValue >= 50 && comboValue <= 99){
-    Score = Score + 250
-}
-if(comboValue >= 100){
-    Score = Score + 500
-}
-return comboValue = 0
+    Score = Score + comboPoints(comboValue);
+    return comboValue = 0
 }
 function dealEvent(){
     if(Score >= 1000){
@@ -3192,6 +3196,8 @@ function startGameEvent(){
     if(scoreView){                                      // tableau des scores -> écran titre
         scoreView = false;
         lastAddedRank = -1;
+        scoreBoardRows.forEach(function(t){ t.setColor('#ffffff'); });   // plus de surlignage la fois suivante
+        titleShownAt = null;                            // le compte des 10 s repart
         setScoreBoardVisible(false);
         return;
     }
