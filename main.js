@@ -1090,8 +1090,14 @@ function create(){
     });
     this.anims.create({                                         // attaque en dash : préparation (71-73), saut (44-45), coup vertical (46-47)
         key: 'dashAttack',
-        frames: this.anims.generateFrameNumbers('hero',{frames: [71, 72, 73, 44, 45, 46, 47, 48, 49]})
-            .concat([{ key: 'hero', frame: 50, duration: 110 }]),   // dernière frame ~3x plus longue (55 + 110 ms)
+        frames: this.anims.generateFrameNumbers('hero',{frames: [71, 72, 73, 44, 45]})
+            .concat([
+                { key: 'hero', frame: 46, duration: 70 },           // les 3 frames des coups durent ~125 ms
+                { key: 'hero', frame: 47, duration: 70 },           // au lieu de 55 : impacts plus espacés
+                { key: 'hero', frame: 48, duration: 70 },
+                { key: 'hero', frame: 49 },
+                { key: 'hero', frame: 50, duration: 110 },          // dernière frame ~3x plus longue (55 + 110 ms)
+            ]),
         frameRate: 18,
     });
     this.anims.create({
