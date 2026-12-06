@@ -87,6 +87,7 @@ var DASH_CANCELABLE = [1, 2, 33, 35, 36, DASH_ATTACK_STATE];
 
 // MANETTE
 var theGamePad = null;  // dernière manette utilisée (null tant qu'aucune)
+var inputDevice = 'keyboard';  // dernier contrôleur utilisé ('keyboard' ou 'gamepad') : choisit la version des aides
 var gamepadJump;        // : boolean, saut demandé à la manette
 var gamepadAttack;      // : boolean, attaque demandée à la manette
 var pollGamepadStick = function(){};  // définie dans create(), appelée au début de update()
@@ -270,6 +271,9 @@ function create(){
     bigSword = false;
     this.events.on('postupdate', applyBigSwordTexture);
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyBigSwordTexture); }, this);
+    buildControlHelpVariants(this);     // aides : version clavier seul et version manette seule
+    this.events.on('postupdate', applyControlHelpDevice);
+    this.events.once('shutdown', function(){ this.events.off('postupdate', applyControlHelpDevice); }, this);
 
 
     if(localStorage.getItem('score') === null){
@@ -1028,6 +1032,7 @@ function create(){
         74: 'ATTACK', 73: 'GUARD'                       // J, I
     };
     this.input.keyboard.on('keydown', function(event){
+        inputDevice = 'keyboard';                                   // les aides affichent les touches du clavier
         if(event.repeat){ return; }                                 // touche maintenue : la répétition auto ne compte pas
         var action = KEY_ACTIONS[event.keyCode];
         if(action !== undefined){ pushInput(action); }
@@ -1043,6 +1048,7 @@ function create(){
 
     this.input.gamepad.on('down', function(pad, button){
         theGamePad = pad;
+        inputDevice = 'gamepad';                                    // les aides affichent les boutons de la manette
         text.setText('Playing with : ' + pad.id);
         var index = button.index;
 
@@ -1072,6 +1078,7 @@ function create(){
         var sy = padStickY();
         var magnitude = Math.max(Math.abs(sx), Math.abs(sy));
         if(magnitude >= 0.5){
+            inputDevice = 'gamepad';
             if(Math.abs(sx) >= Math.abs(sy)){ action = sx < 0 ? 'LEFT' : 'RIGHT'; }
             else { action = sy < 0 ? 'UP' : 'DOWN'; }
         }else if(magnitude >= 0.3){
@@ -3405,6 +3412,123 @@ function recolorPurpleTrail(scene){
     scene.textures.remove('hero');
     scene.textures.addSpriteSheet('hero', canvas, { frameWidth: 170, frameHeight: 170 });
     scene.textures.get('hero').customData.purpleTrailRecolored = true;
+}
+
+// AIDES ADAPTÉES AU CONTRÔLEUR
+// controlHelp.png montre partout les touches du clavier ET les boutons de la manette. On en tire deux
+// textures, 'controlHelp_key' et 'controlHelp_pad', aux mêmes numéros de frames, qui ne gardent que l'un des deux :
+//  - frame 0 (grand panneau) : colonne KEYBOARD (x 0-84) ou colonne GAMEPAD (x 86-169, ramenée à gauche) ;
+//  - bulles du tutoriel : on retire la bande GAMEPAD (rouge) ou KEYBOARD (bleue) et la bulle raccourcit ;
+//  - lignes « press (X) or [J] ... » : on ne garde que l'icône du contrôleur, la ligne est recomposée.
+var CONTROL_HELP_W = 501;
+var CONTROL_HELP_BUBBLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 19];
+var CONTROL_HELP_BUBBLE = { blueTop: 184, redTop: 201, redBottom: 216 };   // lignes des bandes dans les bulles
+var CONTROL_HELP_PANEL = { keyEnd: 84, padStart: 86, padEnd: 169 };        // colonnes du grand panneau (frame 0)
+var CONTROL_HELP_BLUE = [0x48, 0x72, 0xE8];
+var CONTROL_HELP_RED = [0xF1, 0x5D, 0x70];
+var CONTROL_HELP_GAP = 7;                                                  // écart entre deux mots d'une ligne
+// segments [début, fin, rôle] : c = commun, pad = icône manette, key = touche clavier, or = « or »
+var PROMPT_CONFIRM = [[326,357,'c'],[364,374,'pad'],[381,392,'or'],[399,409,'key'],[416,427,'c'],[434,483,'c']];
+var CONTROL_HELP_PROMPTS = [
+    { frames: [11],         y0: 222, y1: 232, bgCol: 242, align: 'center', segs: [[208,239,'c'],[246,256,'pad'],[263,274,'or'],[281,291,'key']] },
+    { frames: [14],         y0: 283, y1: 304, bgCol: 54,  align: 'left',   segs: [[20,51,'c'],[58,68,'pad'],[75,86,'or'],[92,102,'key'],[110,121,'c'],[128,171,'c'],[178,183,'c'],[190,227,'c']] },
+    { frames: [14, 15, 20], y0: 283, y1: 304, bgCol: 360, align: 'right',  segs: PROMPT_CONFIRM },
+    { frames: [16],         y0: 144, y1: 156, bgCol: 392, align: 'center', segs: [[356,387,'c'],[394,404,'pad'],[411,422,'or'],[429,439,'key'],[446,463,'c'],[470,491,'c']] }
+];
+
+function buildControlHelpVariants(scene){
+    if(scene.textures.exists('controlHelp_key')){ return; }              // déjà fait (redémarrage de la scène)
+    var img = scene.textures.get('controlHelp').getSourceImage();
+    var W = img.width, H = img.height, FW = CONTROL_HELP_W;
+    ['key', 'pad'].forEach(function(device){
+        var canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        var s = ctx.getImageData(0, 0, W, H).data;                      // original (lecture)
+        var out = ctx.getImageData(0, 0, W, H), d = out.data;            // résultat
+        var copyPx = function(sx, sy, dx, dy){
+            var i = (sy * W + sx) * 4, j = (dy * W + dx) * 4;
+            d[j] = s[i]; d[j + 1] = s[i + 1]; d[j + 2] = s[i + 2]; d[j + 3] = s[i + 3];
+        };
+        var clearPx = function(x, y){ var j = (y * W + x) * 4; d[j] = d[j + 1] = d[j + 2] = d[j + 3] = 0; };
+        var recolor = function(x, y, from, to){
+            var j = (y * W + x) * 4;
+            if(d[j + 3] > 0 && d[j] === from[0] && d[j + 1] === from[1] && d[j + 2] === from[2]){
+                d[j] = to[0]; d[j + 1] = to[1]; d[j + 2] = to[2];
+            }
+        };
+
+        // Bulles : on supprime la bande de l'autre contrôleur et on remonte le bas de la bulle
+        var B = CONTROL_HELP_BUBBLE;
+        CONTROL_HELP_BUBBLES.forEach(function(f){
+            for(var x = f * FW; x < (f + 1) * FW; x++){
+                var y, sy;
+                if(device === 'key'){
+                    copyPx(x, B.redBottom, x, B.redTop);                // bas arrondi de la bande, en bleu
+                    recolor(x, B.redTop, CONTROL_HELP_RED, CONTROL_HELP_BLUE);
+                    for(y = B.redTop + 1; y < H; y++){
+                        sy = y + (B.redBottom - B.redTop);
+                        if(sy < H){ copyPx(x, sy, x, y); }else{ clearPx(x, y); }
+                    }
+                }else{
+                    recolor(x, B.blueTop, CONTROL_HELP_BLUE, CONTROL_HELP_RED);   // haut arrondi de la bande, en rouge
+                    for(y = B.blueTop + 1; y < H; y++){
+                        sy = y + (B.redTop - B.blueTop - 1);
+                        if(sy < H){ copyPx(x, sy, x, y); }else{ clearPx(x, y); }
+                    }
+                }
+            }
+        });
+
+        // Grand panneau (frame 0) : une seule colonne, calée à gauche
+        var P = CONTROL_HELP_PANEL;
+        for(var py = 0; py < H; py++){
+            for(var px = 0; px < FW; px++){
+                if(device === 'key'){
+                    if(px > P.keyEnd){ clearPx(px, py); }
+                }else{
+                    var from = px + P.padStart;
+                    if(from <= P.padEnd){ copyPx(from, py, px, py); }else{ clearPx(px, py); }
+                }
+            }
+        }
+
+        // Lignes « press ... or ... » : on garde les mots communs et l'icône du contrôleur
+        CONTROL_HELP_PROMPTS.forEach(function(line){
+            var kept = line.segs.filter(function(seg){ return seg[2] === 'c' || seg[2] === device; });
+            var first = line.segs[0][0], last = line.segs[line.segs.length - 1][1];
+            var total = CONTROL_HELP_GAP * (kept.length - 1);
+            kept.forEach(function(seg){ total += seg[1] - seg[0] + 1; });
+            var start = line.align === 'left' ? first
+                      : line.align === 'right' ? last - total + 1
+                      : Math.round((first + last + 1 - total) / 2);
+            line.frames.forEach(function(f){
+                var fx = f * FW, x, y;
+                for(y = line.y0; y <= line.y1; y++){                    // efface la ligne (fond copié d'une colonne vide)
+                    for(x = first; x <= last; x++){ copyPx(fx + line.bgCol, y, fx + x, y); }
+                }
+                var cx = start;
+                kept.forEach(function(seg){
+                    for(y = line.y0; y <= line.y1; y++){
+                        for(x = seg[0]; x <= seg[1]; x++){ copyPx(fx + x, y, fx + cx + (x - seg[0]), y); }
+                    }
+                    cx += seg[1] - seg[0] + 1 + CONTROL_HELP_GAP;
+                });
+            });
+        });
+
+        ctx.putImageData(out, 0, 0);
+        scene.textures.addSpriteSheet('controlHelp_' + device, canvas, { frameWidth: FW, frameHeight: H });
+    });
+}
+
+// L'animation de l'écran titre utilise 'controlHelp' : à chaque frame, on reprend la même frame dans la
+// version du dernier contrôleur utilisé
+function applyControlHelpDevice(){
+    if(!controlHelp || !controlHelp.active){ return; }
+    var wanted = inputDevice === 'gamepad' ? 'controlHelp_pad' : 'controlHelp_key';
+    if(controlHelp.texture.key !== wanted){ controlHelp.setTexture(wanted, controlHelp.frame.name); }
 }
 
 // Touche 0 (debug) : bascule l'épée massive ; la course n'est alors plus valable pour le TIME ATTACK
