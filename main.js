@@ -1702,6 +1702,8 @@ function update(time, delta){
         if(gameIsFinish){
             this.anims.pauseAll();
             GameOver = true;
+            counterMovePlayer = 999;            // boss vaincu : plus de déplacement, de saut ni d'attaque
+            player.setVelocityX(0);             // (la gravité reste active : s'il était en l'air, il retombe sur place)
         }else{
             player.anims.play('knockBack', true);
             counterMovePlayer = 999;
