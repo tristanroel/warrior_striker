@@ -227,6 +227,8 @@ function preload(){
 /////////////////////////////////////////////////////////////////////////////////////       CREATE
 function create(){
 
+    darkenSpearManTunic(this);          // avant les animations, qui gardent une référence aux frames de la texture
+
 
     if(localStorage.getItem('score') === null){
         personalBest = 0;
@@ -2820,6 +2822,38 @@ function createEnemies(enemySpawner, typeOfEnemy,stopmove){                     
         enemyone.setData('health', 3);
     }
     return enemyone;
+}
+
+// La tunique jaune du lancier (couleur #FFA214, frames 44 à 59 de enemy.png) est passée en couleur
+// sombre, pour ne pas le confondre avec l'ennemi doré. Fait une seule fois : la texture recolorée
+// remplace 'enemy' et reste en mémoire quand la scène redémarre.
+var SPEARMAN_FIRST_FRAME = 44, SPEARMAN_LAST_FRAME = 59;
+var SPEARMAN_TUNIC_COLOR = [0xFF, 0xA2, 0x14];      // jaune d'origine
+var SPEARMAN_DARK_COLOR  = [0x3E, 0x3A, 0x40];      // couleur sombre
+function darkenSpearManTunic(scene){
+    var texture = scene.textures.get('enemy');
+    if(texture.customData.spearmanDarkened){ return; }
+    var img = texture.getSourceImage();
+    var canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    var cols = Math.floor(img.width / 200);
+    for(var f = SPEARMAN_FIRST_FRAME; f <= SPEARMAN_LAST_FRAME; f++){
+        var x0 = (f % cols) * 200, y0 = Math.floor(f / cols) * 200;
+        var pixels = ctx.getImageData(x0, y0, 200, 200);
+        var d = pixels.data;
+        for(var p = 0; p < d.length; p += 4){
+            if(d[p] === SPEARMAN_TUNIC_COLOR[0] && d[p + 1] === SPEARMAN_TUNIC_COLOR[1] && d[p + 2] === SPEARMAN_TUNIC_COLOR[2]){
+                d[p] = SPEARMAN_DARK_COLOR[0]; d[p + 1] = SPEARMAN_DARK_COLOR[1]; d[p + 2] = SPEARMAN_DARK_COLOR[2];
+            }
+        }
+        ctx.putImageData(pixels, x0, y0);
+    }
+    scene.textures.remove('enemy');
+    scene.textures.addSpriteSheet('enemy', canvas, { frameWidth: 200, frameHeight: 200 });
+    scene.textures.get('enemy').customData.spearmanDarkened = true;
 }
 
 // Transforme un ennemi en ennemi doré : teinte dorée, paillettes, plus rapide et plus résistant
