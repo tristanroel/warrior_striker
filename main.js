@@ -550,6 +550,13 @@ function create(){
     // CHRONO : sous le meilleur score
     chronoText = this.add.text(730, 247, 'TIME ' + formatTime(0), { fontFamily : 'PixelFont', color: '#ffffff'}).setScrollFactor(0,0).setDepth(2);
 
+    // NOM DE LA TECHNIQUE SPÉCIALE : affiché quelques instants quand elle part
+    specialNameText = this.add.text(750, 330, '', { fontFamily: 'PixelFont', fontSize: '24px', color: css(PALETTE.gold),
+        stroke: css(PALETTE.ink), strokeThickness: 4 }).setOrigin(0.5).setScrollFactor(0,0).setDepth(5).setVisible(false);
+    // ÉCRAN D'ACCUEIL : comment ouvrir le menu des options
+    optionsHintText = this.add.text(750, 600, '', { fontFamily: 'PixelFont', fontSize: '10px', color: css(PALETTE.bluePale) })
+        .setOrigin(0.5).setScrollFactor(0,0).setDepth(3).setVisible(false);
+
     createEndScreenUI(this);           // saisie du nom (game over / victoire)
     createScoreBoardUI(this);           // tableau des scores (avant l'écran titre)
 
@@ -1034,7 +1041,10 @@ function create(){
         var name = pendingSpecial;
         pendingSpecial = null;
         if(name === null || startGame === true || playerIsDead()){ return false; }  // écran titre ou joueur mort
-        return triggerSpecial(name);
+        var inAir = playerInGround !== true;
+        var fired = triggerSpecial(name);
+        if(fired){ showSpecialName(specialMoveLabel(name, inAir)); }
+        return fired;
     };
 
     // CLAVIER (touches de keyBindings, configurables dans le menu pause)
@@ -1601,6 +1611,14 @@ function create(){
         frameRate: 2,
         repeat: -1
     });
+
+    // RESTART depuis le menu des options : la partie repart tout de suite (pas d'écran d'accueil)
+    if(skipTitleOnCreate){
+        skipTitleOnCreate = false;
+        while(startGame){ startGameEvent(); }
+        runStartTime = null;                                // nowTime date d'avant le menu :
+        runStartPending = true;                             // le chrono part à la 1re frame de la partie
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////  
@@ -1609,8 +1627,10 @@ function create(){
 function update(time, delta){
 
     nowTime = time;
-    pollGamepadStick();                                         // directions du stick gauche
+    if(runStartPending){ runStartPending = false; runStartTime = time; }   // partie relancée depuis les options
+    pollGamepadStick();                                        // directions du stick gauche
     pollGamepadDevice();                                        // aides : clavier ou manette
+    updateOptionsHint();                                        // écran d'accueil : Échap / Start pour les options
     var specialFired = resolveSpecialCombos();                  // attaques spéciales (clavier et manette)
 
     // FIN DU COMBO : plus de COMBO_WINDOW_MS sans toucher d'ennemi -> les points du combo sont encaissés.
@@ -4927,12 +4947,15 @@ function closePause(){
 
 function pauseRows(){
     if(pauseView === 'main'){
-        return [
-            { id: 'resume',   label: 'RESUME',   value: '' },
+        var main = [{ id: 'resume', label: 'RESUME', value: '' }];
+        if(!startGame){                                     // en partie seulement (pas à l'écran d'accueil)
+            main.push({ id: 'restart', label: pauseRestartArmed ? 'RESTART : SURE ?' : 'RESTART', value: '' });
+        }
+        return main.concat([
             { id: 'music',    label: 'MUSIC',    value: audioSettings.music ? 'ON' : 'OFF' },
             { id: 'fx',       label: 'SOUND FX', value: audioSettings.fx ? 'ON' : 'OFF' },
             { id: 'controls', label: 'CONTROLS', value: '' },
-        ];
+        ]);
     }
     var rows = KEY_ACTION_LIST.map(function(a){
         return { id: a, label: KEY_ACTION_LABELS[a], value: pauseWaitAction === a ? '...' : bindingLabel(a) };
@@ -4946,7 +4969,7 @@ function renderPause(){
     var rows = pauseRows();
     var top = pauseView === 'main' ? 300 : 240;
     var step = pauseView === 'main' ? 56 : 46;
-    pauseTitle.setText(pauseView === 'main' ? 'PAUSE' : 'CONTROLS (KEYBOARD)');
+    pauseTitle.setText(pauseView === 'main' ? 'OPTIONS' : 'CONTROLS (KEYBOARD)');
     for(var i = 0; i < pauseLabels.length; i++){
         var row = rows[i];
         var selected = i === pauseIndex;
@@ -4954,6 +4977,7 @@ function renderPause(){
         pauseLabels[i].setVisible(!!row);
         pauseValues[i].setVisible(!!row);
         if(!row){ continue; }
+        if(row.id === 'restart' && pauseRestartArmed){ color = css(PALETTE.red); }
         pauseLabels[i].setText((selected ? '> ' : '  ') + row.label).setY(top + i * step).setColor(color);
         pauseValues[i].setText(row.value).setY(top + i * step).setColor(row.value === 'OFF' ? css(PALETTE.red) : color);
     }
@@ -4968,11 +4992,21 @@ function renderPause(){
 function pauseMove(dir){
     var n = pauseRows().length;
     pauseIndex = (pauseIndex + dir + n) % n;
+    pauseRestartArmed = false;                              // la confirmation du restart ne vaut que sur place
+}
+function pauseRowIndex(id){
+    var rows = pauseRows();
+    for(var i = 0; i < rows.length; i++){ if(rows[i].id === id){ return i; } }
+    return 0;
 }
 function pauseConfirm(){
     var row = pauseRows()[pauseIndex];
     if(pauseView === 'main'){
         if(row.id === 'resume'){ closePause(); return; }
+        if(row.id === 'restart'){                           // 1er appui : demande confirmation ; 2e : relance
+            if(pauseRestartArmed){ restartFromPause(); return; }
+            pauseRestartArmed = true;
+        }
         if(row.id === 'music'){ audioSettings.music = !audioSettings.music; applyAudioSettings(); }
         if(row.id === 'fx'){ audioSettings.fx = !audioSettings.fx; applyAudioSettings(); }
         if(row.id === 'controls'){ pauseView = 'controls'; pauseIndex = 0; }
@@ -4984,8 +5018,48 @@ function pauseConfirm(){
     renderPause();
 }
 function pauseBack(){
-    if(pauseView === 'controls'){ pauseView = 'main'; pauseIndex = 3; renderPause(); }
+    if(pauseView === 'controls'){ pauseView = 'main'; pauseIndex = pauseRowIndex('controls'); renderPause(); }
+    else if(pauseRestartArmed){ pauseRestartArmed = false; renderPause(); }   // annule la confirmation
     else{ closePause(); }
+}
+
+// RESTART (menu des options) : relance une partie neuve directement, sans repasser par l'écran d'accueil
+var pauseRestartArmed = false;
+var skipTitleOnCreate = false;
+var runStartPending = false;
+function restartFromPause(){
+    pauseOpen = false;
+    pauseRestartArmed = false;
+    pauseScene.scene.stop();
+    currentScene.sound.stopAll();
+    currentScene.scene.resume();
+    skipTitleOnCreate = true;                               // create() lancera la partie tout de suite
+    restartGame();
+}
+
+// Nom de la technique spéciale (tel qu'écrit dans les bulles d'aide), affiché quand elle part
+var SPECIAL_LABELS = { ultra: 'ULTRA SLASH', shield: 'SHIELD TACKLE', spinning: 'TORNADO SLASH' };
+var specialNameText = null, optionsHintText = null;
+function specialMoveLabel(name, inAir){
+    if(name === 'tornado'){ return inAir ? 'PHOENIX SLASH' : 'DRAGON SLASH'; }
+    return SPECIAL_LABELS[name] || null;                    // dash : pas de nom
+}
+function showSpecialName(label){
+    if(!label || !specialNameText || !specialNameText.active){ return; }
+    var scene = specialNameText.scene;
+    scene.tweens.killTweensOf(specialNameText);
+    specialNameText.setText(label).setVisible(true).setAlpha(1).setScale(1.6);
+    scene.tweens.add({ targets: specialNameText, scale: 1, duration: 180, ease: 'Back.easeOut' });
+    scene.tweens.add({ targets: specialNameText, alpha: 0, delay: 900, duration: 350,
+        onComplete: function(){ specialNameText.setVisible(false); } });
+}
+
+// Écran d'accueil : « ESC : OPTIONS » (ou START à la manette)
+function updateOptionsHint(){
+    if(!optionsHintText || !optionsHintText.active){ return; }
+    var onTitle = startGame === true && !scoreView;
+    optionsHintText.setVisible(onTitle);
+    if(onTitle){ optionsHintText.setText(inputDevice === 'gamepad' ? 'START : OPTIONS' : 'ESC : OPTIONS'); }
 }
 
 function pauseKeyDown(event){
@@ -5029,6 +5103,7 @@ function pauseCreate(){
     pauseIndex = 0;
     pauseWaitAction = null;
     pauseMessage = '';
+    pauseRestartArmed = false;
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
     for(var layer = 0; layer < PAUSE_BG_LAYERS; layer++){       // fond : avant-dernière frame de controlHelp.png
         this.add.image(750, 445, 'controlHelp', CONTROL_HELP_PAUSE_FRAME).setScale(3);
