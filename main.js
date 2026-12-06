@@ -3175,17 +3175,18 @@ function buildBigSwordTexture(scene){
     scene.textures.addSpriteSheet('heroBig', canvas, { frameWidth: F, frameHeight: F });
 }
 
-// Épée massive plantée dans le sol au début du niveau (décor, assets/Sprites/bigSwordPlanted.png) :
-// posée sur le premier sol solide de sa colonne, enfoncée de PLANTED_SWORD_SINK px. Elle passe devant le
-// terrain, derrière le joueur et derrière les herbes du calque 'Decors' (profondeur 1).
-var PLANTED_SWORD_X = 950;
+// Épée massive plantée dans le sol du château (assets/Sprites/bigSwordPlanted.png) :
+// posée sur le premier sol solide sous PLANTED_SWORD_FROM_Y, enfoncée de PLANTED_SWORD_SINK px. Elle passe
+// devant le terrain, derrière le joueur et derrière le calque 'Decors' (profondeur 1).
+var PLANTED_SWORD_X = 22260;        // salle en haut à gauche du château (avec un sceau et une caisse)
+var PLANTED_SWORD_FROM_Y = 1150;    // point dans la salle : on cherche le sol en dessous (et pas le toit du château)
 var PLANTED_SWORD_SINK = 8;
 var plantedSword = null;
 var playerOnPlantedSword = false;
 function addPlantedSword(scene, groundLayer){
     var tx = groundLayer.worldToTileX(PLANTED_SWORD_X);
     var groundY = null;
-    for(var ty = 0; ty < groundLayer.layer.height; ty++){
+    for(var ty = groundLayer.worldToTileY(PLANTED_SWORD_FROM_Y); ty < groundLayer.layer.height; ty++){
         var tile = groundLayer.getTileAt(tx, ty);
         if(tile && tile.collides){ groundY = groundLayer.tileToWorldY(ty); break; }
     }
