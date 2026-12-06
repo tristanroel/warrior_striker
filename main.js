@@ -809,7 +809,7 @@ function create(){
     //   Shield Tackle  : bas, côté, garde                2 barres
     //   Spinning Slash : attaque + garde, ou garde + attaque, en moins de 100 ms   2 barres
     //   Dash           : même côté 2 fois en moins de 250 ms (au sol)              gratuit
-    //                    + attaque pendant le dash : attaque en dash (2 coups)    gratuit
+    //                    + attaque pendant le dash : attaque en dash              gratuit
     // Clavier : Q gauche, D droite, S bas, Z haut, J attaque, I garde
     // Manette : croix ou stick gauche, X/Carré attaque, Y/Triangle garde, A/Croix saut, B/Rond potion
     // ===============================================================================================
@@ -1085,9 +1085,9 @@ function create(){
         frames: this.anims.generateFrameNumbers('hero',{frames: [101, 101, 101, 136, 92]}),
         frameRate: 16,                                          // 62,5 ms par frame
     });
-    this.anims.create({                                         // attaque en dash : coup bas (56), saut (45), coup vertical (46-47)
+    this.anims.create({                                         // attaque en dash : préparation (71-73), saut (44-45), coup vertical (46-47)
         key: 'dashAttack',
-        frames: this.anims.generateFrameNumbers('hero',{frames: [56, 57, 58, 45, 46, 47, 48, 49, 50, 51]}),
+        frames: this.anims.generateFrameNumbers('hero',{frames: [71, 72, 73, 44, 45, 46, 47, 48, 49, 50]}),
         frameRate: 18,
     });
     this.anims.create({
@@ -2147,24 +2147,20 @@ function updateDash(){
     }
 }
 
-// ATTAQUE EN DASH (J pendant le dash) : frames 56, 57, 58, 45, 46, 47, 48, 49, 50, 51
-// 2 coups : coup bas vers l'avant (frame 56) puis grand coup vertical (frame 46). L'élan du dash continue
-// sur les premières frames puis s'arrête.
+// ATTAQUE EN DASH (J pendant le dash) : frames 71, 72, 73, 44, 45, 46, 47, 48, 49, 50
+// Un seul coup : préparation (71-73) et saut (44-45) en gardant l'élan du dash, puis grand coup
+// vertical (46-47), puis rétablissement sur place.
 function dashAttack(){
     counterMovePlayer = DASH_ATTACK_STATE;
     attackinground = true;
     rageValue = 1;
     player.anims.play('dashAttack', true);
-    swordAir.play();
-    player.data.list.Eject = 0;
-    placeAttack(50);                                    // coup bas (56) : 1re frame ('animationupdate' ne la signale pas)
 
     setAnimListener(player, 'dashAttack', ()=>{
         if(player.anims.currentAnim.key !== 'dashAttack'){ return; }
         var index = player.anims.currentFrame.index;
-        if(index === 2){ colideATK.setX(0); }
-        if(index === 5){ player.data.list.Eject = 2; placeAttack(50); swordAir.play(); }   // coup vertical (46)
-        if(index === 7){ colideATK.setX(0); player.data.list.Eject = 0; }
+        if(index === 6){ player.data.list.Eject = 2; placeAttack(50); swordAir.play(); }   // coup vertical (46)
+        if(index === 8){ colideATK.setX(0); player.data.list.Eject = 0; }
         if(index === 10){                                                         // fin
             counterMovePlayer = 0;
             attackinground = false;
@@ -2183,8 +2179,8 @@ function updateDashAttack(){
     }
     var index = player.anims.currentFrame.index;
     var factor = 0;
-    if(index <= 3){ factor = 0.8; }                     // l'élan du dash continue (coup bas)
-    else if(index === 4){ factor = 0.4; }               // petit saut
+    if(index <= 3){ factor = 0.8; }                     // l'élan du dash continue (préparation)
+    else if(index <= 5){ factor = 0.5; }                // saut vers l'ennemi
     player.setVelocityX((player.flipX ? -1 : 1) * playerVelocityX * DASH_SPEED * factor);
 }
 
