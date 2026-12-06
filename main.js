@@ -467,8 +467,7 @@ function create(){
         this.physics.add.overlap(Coin, player, function(theplayer, piepiece){   // collision pieces et joueur 
             coinImpact.play();
 
-            Money++;                    // l'argent, dépensé chez le marchand
-            Score++;                    // une pièce rapporte toujours aussi 1 point (non dépensé)
+            Money++;                    // l'argent, dépensé chez le marchand (ne compte pas dans le score)
             piepiece.destroy();
             })
 
