@@ -3217,7 +3217,7 @@ function hitEffects(target){
         onComplete: function(){ ring.destroy(); }
     });
 
-    cameraPlayer.shake(strong ? 140 : 80, strong ? 0.006 : 0.0025, true);           // tremblement
+    cameraPlayer.shake(strong ? 100 : 60, strong ? 0.003 : 0.0012, true);           // tremblement (léger)
     hitStop(scene, strong ? 90 : 50);
 }
 
