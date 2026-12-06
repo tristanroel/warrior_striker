@@ -3221,15 +3221,19 @@ function hitEffects(target){
     hitStop(scene, strong ? 90 : 50);
 }
 
-// Fige la physique et les animations pendant ms millisecondes (sensation de coup qui « accroche »)
+// Fige le jeu pendant ms millisecondes (sensation de coup qui « accroche »).
+// La physique est très ralentie plutôt que mise en pause : en pause, les corps ne suivent plus leurs
+// sprites, la zone d'attaque renvoyée à -800 restait sur l'ennemi et le touchait à chaque frame
+// (personnage figé + combo infini).
 function hitStop(scene, ms){
-    scene.physics.world.pause();
+    scene.physics.world.timeScale = 25;
     scene.anims.pauseAll();
     if(hitStopTimer !== null){ clearTimeout(hitStopTimer); }
     hitStopTimer = setTimeout(function(){
         hitStopTimer = null;
         if(!scene.sys.isActive()){ return; }
-        scene.physics.world.resume();
+        scene.physics.world.timeScale = 1;
+        scene.physics.world._elapsed = 0;                                           // pas de rattrapage d'un coup (saut des corps)
         if(!GameOver){ scene.anims.resumeAll(); }                                   // le game over garde ses animations figées
     }, ms);
 }
