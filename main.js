@@ -40,9 +40,11 @@ var hitSparkEmitter;   // étincelles à l'impact des attaques
 var hitStopTimer = null;
 // DASH : même côté 2 fois (→ → ou ← ←), au sol
 var DASH_STATE = 40;        // valeur de counterMovePlayer pendant le dash
-var DASH_MOVE_MS = 220;     // durée de la course (frames 102 puis 136)
-var DASH_TOTAL_MS = 280;    // + rétablissement (frame 92)
-var DASH_SPEED = 2.5;       // × la vitesse de marche
+// (calés sur l'animation 'dash' : 102 pendant ~122 ms, 136 pendant ~188 ms, 92 pendant ~62 ms)
+var DASH_WINDUP_MS = 120;   // élan sur place (frame 102)
+var DASH_MOVE_MS = 310;     // fin de la course (frame 136)
+var DASH_TOTAL_MS = 370;    // fin du rétablissement (frame 92)
+var DASH_SPEED = 3;         // × la vitesse de marche
 var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
 
 
@@ -1079,8 +1081,14 @@ function create(){
     });
     this.anims.create({                                         // dash : élan, course penchée, rétablissement
         key: 'dash',
-        frames: this.anims.generateFrameNumbers('hero',{frames: [102, 136, 136, 136, 92]}),
-        frameRate: 18,
+        frames: [
+            { key: 'hero', frame: 102, duration: 60 },          // élan : ~2x plus long que les autres frames
+            { key: 'hero', frame: 136 },
+            { key: 'hero', frame: 136 },
+            { key: 'hero', frame: 136 },
+            { key: 'hero', frame: 92 },
+        ],
+        frameRate: 16,                                          // 62,5 ms par frame (10 % plus lent qu'avant)
     });
     this.anims.create({
         key: 'specialAirSlash',
@@ -2113,7 +2121,9 @@ function startDash(dir){
 
 function updateDash(){
     var elapsed = nowTime - dashStartTime;
-    if(elapsed < DASH_MOVE_MS){
+    if(elapsed < DASH_WINDUP_MS){
+        player.setVelocityX(0);                                             // élan (frame 102)
+    }else if(elapsed < DASH_MOVE_MS){
         player.setVelocityX(dashDir * playerVelocityX * DASH_SPEED);
         if(nowTime - dashLastGhost >= 45){                                  // image rémanente
             dashLastGhost = nowTime;
