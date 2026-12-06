@@ -3528,7 +3528,130 @@ function buildControlHelpVariants(scene){
 
         ctx.putImageData(out, 0, 0);
         scene.textures.addSpriteSheet('controlHelp_' + device, canvas, { frameWidth: FW, frameHeight: H });
+        if(device === 'key'){
+            keyHelpCanvas = canvas;
+            keyHelpBase = out;                                          // version clavier, touches par défaut
+            keyHelpCaps = findKeycaps(out.data, W, H);
+        }
     });
+    refreshKeyHelpGlyphs();
+}
+
+// TOUCHES DESSINÉES DANS LES AIDES : chaque touche (fond EEEEEE, lettre 5x5) est reconnue par sa lettre
+// d'origine, qui donne son action ; on y redessine la lettre de la touche choisie par le joueur.
+var keyHelpCanvas = null, keyHelpBase = null, keyHelpCaps = [];
+var KEYCAP_FACE = [0xEE, 0xEE, 0xEE];
+var KEYCAP_INK = [0x61, 0x62, 0x65];
+var KEYCAP_GLYPH_COLORS = ['616265', '57585B', '3D3D3D'];
+var KEYCAP_FRAMES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 19, 20];
+// Lettres d'origine (motif de la touche, lignes séparées par |) -> lettre
+var KEYCAP_TEMPLATES = {
+    '.........|..xxxxx..|.....x...|....x....|...x.....|..xxxxx..|.........': 'Z',
+    '........|..xxx...|.x...x..|.x...x..|.x.x.x..|..xxx...|.....x..': 'Q',
+    '.........|...xxx...|..x...x..|..x...x..|..x.x.x..|...xxx...|......x..': 'Q',
+    '........|..xxxx..|.x......|..xxx...|.....x..|.xxxx...|........': 'S',
+    '.........|...xxxx..|..x......|...xxx...|......x..|..xxxx...|.........': 'S',
+    '........|.xxxx...|.x...x..|.x...x..|.x...x..|.xxxx...|........': 'D',
+    '.........|..xxxx...|..x...x..|..x...x..|..x...x..|..xxxx...|.........': 'D',
+    '.........|...xxxx..|.....x...|.....x...|..x..x...|...xx....|.........': 'J',
+    '.........|...xxx...|....x....|....x....|....x....|...xxx...|.........': 'I',
+    'x.......x|...xxx...|....x....|....x....|....x....|....x....|...xxx...|.........': 'I',
+    '........|..x..x..|..x.x...|..xx....|..x.x...|..x..x..|........': 'K'
+};
+var KEYCAP_LETTER_ACTION = { Z: 'UP', Q: 'LEFT', S: 'DOWN', D: 'RIGHT', J: 'ATTACK', I: 'GUARD', K: 'POTION' };
+// Police 5x5 dans le style des touches d'origine
+var KEY_GLYPHS = {
+    A: '.xxx.|x...x|xxxxx|x...x|x...x', B: 'xxxx.|x...x|xxxx.|x...x|xxxx.', C: '.xxxx|x....|x....|x....|.xxxx',
+    D: 'xxxx.|x...x|x...x|x...x|xxxx.', E: 'xxxxx|x....|xxxx.|x....|xxxxx', F: 'xxxxx|x....|xxxx.|x....|x....',
+    G: '.xxxx|x....|x..xx|x...x|.xxx.', H: 'x...x|x...x|xxxxx|x...x|x...x', I: '.xxx.|..x..|..x..|..x..|.xxx.',
+    J: '.xxxx|...x.|...x.|x..x.|.xx..', K: 'x..x.|x.x..|xx...|x.x..|x..x.', L: 'x....|x....|x....|x....|xxxxx',
+    M: 'x...x|xx.xx|x.x.x|x...x|x...x', N: 'x...x|xx..x|x.x.x|x..xx|x...x', O: '.xxx.|x...x|x...x|x...x|.xxx.',
+    P: 'xxxx.|x...x|xxxx.|x....|x....', Q: '.xxx.|x...x|x.x.x|x..x.|.xx.x', R: 'xxxx.|x...x|xxxx.|x..x.|x...x',
+    S: '.xxxx|x....|.xxx.|....x|xxxx.', T: 'xxxxx|..x..|..x..|..x..|..x..', U: 'x...x|x...x|x...x|x...x|.xxx.',
+    V: 'x...x|x...x|x...x|.x.x.|..x..', W: 'x...x|x...x|x.x.x|xx.xx|x...x', X: 'x...x|.x.x.|..x..|.x.x.|x...x',
+    Y: 'x...x|.x.x.|..x..|..x..|..x..', Z: 'xxxxx|...x.|..x..|.x...|xxxxx',
+    '0': '.xxx.|x..xx|x.x.x|xx..x|.xxx.', '1': '..x..|.xx..|..x..|..x..|.xxx.', '2': 'xxxx.|....x|.xxx.|x....|xxxxx',
+    '3': 'xxxx.|....x|.xxx.|....x|xxxx.', '4': 'x..x.|x..x.|xxxxx|...x.|...x.', '5': 'xxxxx|x....|xxxx.|....x|xxxx.',
+    '6': '.xxx.|x....|xxxx.|x...x|.xxx.', '7': 'xxxxx|....x|...x.|..x..|..x..', '8': '.xxx.|x...x|.xxx.|x...x|.xxx.',
+    '9': '.xxx.|x...x|.xxxx|....x|.xxx.',
+    LEFT: '..x..|.x...|xxxxx|.x...|..x..', RIGHT: '..x..|...x.|xxxxx|...x.|..x..',
+    UP: '..x..|.xxx.|x.x.x|..x..|..x..', DOWN: '..x..|..x..|x.x.x|.xxx.|..x..',
+    SPACE: '.....|.....|.....|x...x|xxxxx', SHIFT: '..x..|.x.x.|x...x|.x.x.|.xxx.', ENTER: '....x|....x|..x.x|.xxxx|..x..',
+    ',': '.....|.....|.....|..x..|.x...', '.': '.....|.....|.....|.....|..x..', ';': '.....|..x..|.....|..x..|.x...',
+    '/': '....x|...x.|..x..|.x...|x....', '-': '.....|.....|xxxxx|.....|.....', '?': '.xxx.|x...x|..xx.|.....|..x..'
+};
+function keyGlyphFor(code){
+    if(code >= 65 && code <= 90){ return KEY_GLYPHS[String.fromCharCode(code)]; }
+    if(code >= 48 && code <= 57){ return KEY_GLYPHS[String(code - 48)]; }
+    if(code >= 96 && code <= 105){ return KEY_GLYPHS[String(code - 96)]; }
+    var named = { 37: 'LEFT', 38: 'UP', 39: 'RIGHT', 40: 'DOWN', 32: 'SPACE', 16: 'SHIFT', 13: 'ENTER',
+                  188: ',', 190: '.', 59: ';', 186: ';', 191: '/', 189: '-', 173: '-' };
+    return KEY_GLYPHS[named[code]] || KEY_GLYPHS['?'];
+}
+
+function findKeycaps(d, W, H){
+    var FW = CONTROL_HELP_W, caps = [];
+    var isFace = function(x, y){ var i = (y * W + x) * 4; return d[i] === 0xEE && d[i + 1] === 0xEE && d[i + 2] === 0xEE && d[i + 3] >= 200; };
+    KEYCAP_FRAMES.forEach(function(f){
+        var seen = new Uint8Array(FW * H);
+        for(var y = 0; y < H; y++){
+            for(var x = 0; x < FW; x++){
+                if(seen[y * FW + x] || !isFace(f * FW + x, y)){ continue; }
+                var stack = [[x, y]], x0 = x, x1 = x, y0 = y, y1 = y;
+                seen[y * FW + x] = 1;
+                while(stack.length){
+                    var p = stack.pop();
+                    x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+                    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function(o){
+                        var nx = p[0] + o[0], ny = p[1] + o[1];
+                        if(nx < 0 || ny < 0 || nx >= FW || ny >= H || seen[ny * FW + nx] || !isFace(f * FW + nx, ny)){ return; }
+                        seen[ny * FW + nx] = 1;
+                        stack.push([nx, ny]);
+                    });
+                }
+                var rows = [];
+                for(var gy = y0; gy <= y1; gy++){
+                    var r = '';
+                    for(var gx = x0; gx <= x1; gx++){ r += isFace(f * FW + gx, gy) ? '.' : 'x'; }
+                    rows.push(r);
+                }
+                var letter = KEYCAP_TEMPLATES[rows.join('|')];
+                if(letter){ caps.push({ x0: f * FW + x0, y0: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, action: KEYCAP_LETTER_ACTION[letter] }); }
+            }
+        }
+    });
+    return caps;
+}
+
+// Redessine les lettres des touches dans la texture 'controlHelp_key' selon keyBindings
+function refreshKeyHelpGlyphs(){
+    if(!keyHelpCanvas || !game.textures.exists('controlHelp_key')){ return; }
+    var W = keyHelpCanvas.width;
+    var ctx = keyHelpCanvas.getContext('2d');
+    var img = new ImageData(new Uint8ClampedArray(keyHelpBase.data), keyHelpBase.width, keyHelpBase.height);
+    var d = img.data;
+    var setPx = function(x, y, rgb){ var i = (y * W + x) * 4; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255; };
+    keyHelpCaps.forEach(function(cap){
+        var ink = KEYCAP_INK;
+        for(var y = cap.y0; y < cap.y0 + cap.h; y++){               // efface la lettre d'origine (garde les coins)
+            for(var x = cap.x0; x < cap.x0 + cap.w; x++){
+                var i = (y * W + x) * 4;
+                var hex = ((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).toUpperCase().padStart(6, '0');
+                if(KEYCAP_GLYPH_COLORS.indexOf(hex) >= 0){
+                    if(hex === '3D3D3D'){ ink = [0x3D, 0x3D, 0x3D]; }
+                    setPx(x, y, KEYCAP_FACE);
+                }
+            }
+        }
+        var glyph = keyGlyphFor(keyBindings[cap.action][0]).split('|');
+        var gx = cap.x0 + Math.floor((cap.w - 5) / 2);
+        var gy = cap.y0 + 1 + Math.floor((cap.h - 2 - 5) / 2);
+        for(var r = 0; r < 5; r++){
+            for(var c = 0; c < 5; c++){ if(glyph[r][c] === 'x'){ setPx(gx + c, gy + r, ink); } }
+        }
+    });
+    ctx.putImageData(img, 0, 0);
+    game.textures.get('controlHelp_key').source[0].update();             // renvoie l'image au GPU
 }
 
 // L'animation de l'écran titre utilise 'controlHelp' : à chaque frame, on reprend la même frame dans la
@@ -4363,7 +4486,7 @@ function createScoreBoardUI(scene){
             value: scene.add.text(980, 0, '', style('28px')).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5),
         });
     }
-    scoreBoardHint = scene.add.text(750, 610, 'PRESS J / X', style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    scoreBoardHint = scene.add.text(750, 610, 'PRESS ' + keyName(keyBindings.ATTACK[0]) + ' / X', style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     if(scoreView){ showBoard('score'); }
     setScoreBoardVisible(scoreView);
 }
@@ -4457,7 +4580,7 @@ function createEndScreenUI(scene){
     }
     nameTitleText = scene.add.text(750, 445, 'ENTER YOUR NAME', { fontFamily: 'PixelFont', fontSize: '24px', color: '#3d3d3d' })
         .setOrigin(0.5).setScrollFactor(0,0).setDepth(4).setVisible(false);
-    nameHintText = scene.add.text(944, 462, NAME_HINT, { fontFamily: 'PixelFont', fontSize: '12px', color: '#ffffff' })
+    nameHintText = scene.add.text(944, 462, nameHint(), { fontFamily: 'PixelFont', fontSize: '12px', color: '#ffffff' })
         .setScrollFactor(0,0).setDepth(4).setVisible(false);
 
     // choix du pays : drapeau à droite des cases
@@ -4474,8 +4597,11 @@ function createEndScreenUI(scene){
         .setScrollFactor(0,0).setDepth(4).setVisible(false);
 }
 
-var NAME_HINT = 'UP/DOWN : LETTER\nJ : OK\nI : DELETE\n_ + J : END';
-var FLAG_HINT = 'LEFT/RIGHT : COUNTRY\nJ : OK\nI : BACK';
+// Aides de l'écran de fin : touches choisies (ou boutons de la manette)
+function hintAttack(){ return inputDevice === 'gamepad' ? 'X' : keyName(keyBindings.ATTACK[0]); }
+function hintGuard(){ return inputDevice === 'gamepad' ? 'Y' : keyName(keyBindings.GUARD[0]); }
+function nameHint(){ return 'UP/DOWN : LETTER\n' + hintAttack() + ' : OK\n' + hintGuard() + ' : DELETE\n_ + ' + hintAttack() + ' : END'; }
+function flagHint(){ return 'LEFT/RIGHT : COUNTRY\n' + hintAttack() + ' : OK\n' + hintGuard() + ' : BACK'; }
 
 // DÉCOMPTE DE FIN (façon arcade) : les pièces passent une à une dans le score, avec le son des pièces.
 // Un appui sur attaque termine le décompte d'un coup.
@@ -4555,7 +4681,7 @@ function startFlagSelect(){
     menuLockUntil = performance.now() + STEP_LOCK_MS;
     nameLetterTexts.forEach(function(t, i){ t.setText(nameSlots[i] || '').setAlpha(1); });
     nameFlag.setFrame(flagIndex).setVisible(true);
-    nameHintText.setText(FLAG_HINT).setY(505);
+    nameHintText.setText(flagHint()).setY(505);
 }
 
 function finishNameEntry(){
@@ -4565,7 +4691,7 @@ function finishNameEntry(){
     if(qualifiesForLeaderboard(Score)){ lastAddedRank = addToBoard('score', name, Number(Score), flagIndex); }
     if(timeQualifies()){ lastAddedTimeRank = addToBoard('time', name, Math.round(runTime), flagIndex); }
     nameFlag.setAlpha(1);
-    nameHintText.setText('J : REPLAY');
+    nameHintText.setText(hintAttack() + ' : REPLAY');
     endScreen = 'waitRestart';
     menuLockUntil = performance.now() + STEP_LOCK_MS;
 }
@@ -4602,7 +4728,7 @@ function handleMenuInput(action){
         else if(action === 'GUARD'){                    // retour à la saisie du nom
             endScreen = 'nameEntry';
             nameFlag.setVisible(false);
-            nameHintText.setText(NAME_HINT).setY(462);
+            nameHintText.setText(nameHint()).setY(462);
             return true;
         }
         else if(action === 'ATTACK'){ finishNameEntry(); return true; }
@@ -4711,6 +4837,8 @@ function applyKeyBindings(){
     all.push(touchesGuard);
     all.forEach(function(k){ k.enabled = true; });          // une touche a pu être désactivée quand elle servait à l'attaque
     touchesAttack.enabled = attackEnabled;
+    refreshKeyHelpGlyphs();                                 // aides : lettres des touches choisies
+    if(scoreBoardHint && scoreBoardHint.active){ scoreBoardHint.setText('PRESS ' + keyName(keyBindings.ATTACK[0]) + ' / X'); }
 }
 
 var KEY_NAMES = null;
@@ -4764,8 +4892,11 @@ var pauseLabels = [], pauseValues = [], pauseTitle, pauseHint;
 var pausePadPrev = null;        // état précédent de la manette dans le menu (détection des appuis)
 
 var pauseOpen = false;          // évite d'ouvrir / fermer deux fois (deux appuis dans la même frame)
+var CONTROL_HELP_PAUSE_FRAME = 21;  // avant-dernière frame de controlHelp.png (voile sombre) : fond du menu
+var PAUSE_BG_LAYERS = 2;            // voile à 65 % : deux couches pour que le jeu derrière ne gêne pas la lecture
+// En partie, à l'écran d'accueil et sur le tableau des scores (pas pendant la mort ni sur les écrans de fin)
 function canPause(){
-    return currentScene && !pauseOpen && !startGame && !GameOver && !gameIsFinish && endScreen === null &&
+    return currentScene && !pauseOpen && !GameOver && !gameIsFinish && endScreen === null &&
            player && player.data.list.health > 0;
 }
 function openPause(){
@@ -4785,7 +4916,10 @@ function closePause(){
     dashStartTime += paused;
     dashLastGhost += paused;
     if(attackBufferUntil > 0){ attackBufferUntil += paused; }
-    currentScene.input.keyboard.resetKeys();                // touches relâchées pendant la pause
+    if(titleShownAt !== null){ titleShownAt += paused; }                // écran d'accueil : délai avant les scores
+    if(boardPhaseStart !== null){ boardPhaseStart += paused; }          // défilement du tableau des scores
+    if(boardEndReachedAt !== null){ boardEndReachedAt += paused; }
+    currentScene.input.keyboard.resetKeys();               // touches relâchées pendant la pause
     currentScene.scene.resume();
     currentScene.sound.resumeAll();
     pauseScene.scene.stop();
@@ -4896,8 +5030,9 @@ function pauseCreate(){
     pauseWaitAction = null;
     pauseMessage = '';
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
-    this.add.rectangle(750, 445, 1500, 890, 0x000000, 0.6);
-    this.add.rectangle(750, 445, 620, 640, PALETTE.ink, 0.95).setStrokeStyle(4, PALETTE.goldMid);
+    for(var layer = 0; layer < PAUSE_BG_LAYERS; layer++){       // fond : avant-dernière frame de controlHelp.png
+        this.add.image(750, 445, 'controlHelp', CONTROL_HELP_PAUSE_FRAME).setScale(3);
+    }
     pauseTitle = this.add.text(750, 175, 'PAUSE', style('40px')).setOrigin(0.5);
     pauseLabels = []; pauseValues = [];
     for(var i = 0; i < 9; i++){
