@@ -123,6 +123,12 @@ function pollGamepadDevice(){
 }
 var gamepadJump;        // : boolean, saut demandé à la manette
 var gamepadAttack;      // : boolean, attaque demandée à la manette
+// TACTILE : comme à la manette, la croix ne fait pas sauter (haut sert aux menus et aux combos) ;
+// le saut a son propre bouton. touch.js lève touchUpPending quand sa croix envoie la touche haut.
+var touchUpPending = false;
+function touchJump(){                                  // bouton JUMP tactile = bouton A de la manette
+    if(player && playerInGround === true && counterMovePlayer === 0){ gamepadJump = true; }
+}
 var pollGamepadStick = function(){};  // définie dans create(), appelée au début de update()
 
 // Bouton 'index' de la manette enfoncé ? (disposition standard : 0 A, 1 B, 2 X, 3 Y, 12-15 croix)
@@ -2014,7 +2020,9 @@ function update(time, delta){
             updateDashAttack();
         }
 
-        if(dirJustDown('UP') || gamepadJump === true){                                              //jump 
+        var upJustDown = dirJustDown('UP');
+        if(touchUpPending){ upJustDown = false; touchUpPending = false; }   // haut de la croix tactile : pas de saut
+        if(upJustDown || gamepadJump === true){                                              //jump 
             if(counterMovePlayer === 0){
                 jumpAction();
             }

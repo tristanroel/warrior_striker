@@ -52,7 +52,11 @@
             else if(have){ held[dir] = have; }
             else if(wanted[dir]){
                 var code = boundCode(dir);
-                if(code !== null){ sendKey('keydown', code); held[dir] = code; }
+                if(code !== null){
+                    if(dir === 'UP' && typeof touchUpPending !== 'undefined'){ touchUpPending = true; }   // haut ne fait pas sauter
+                    sendKey('keydown', code);
+                    held[dir] = code;
+                }
             }
             dpadLabels[dir].classList.toggle('on', !!held[dir]);
         });
@@ -114,6 +118,29 @@
         return info;
     }
 
+    // Saut : bouton à part (comme le bouton A de la manette), pas une touche du clavier
+    function makeJumpButton(){
+        var b = el('div', 'tb tb-jump', root);
+        el('span', 'tb-key', b).textContent = 'JUMP';
+        var pointer = null;
+        b.addEventListener('pointerdown', function(e){
+            e.preventDefault();
+            if(pointer !== null){ return; }
+            pointer = e.pointerId;
+            try{ b.setPointerCapture(e.pointerId); }catch(err){}
+            b.classList.add('on');
+            if(typeof touchJump === 'function'){ touchJump(); }
+        });
+        var up = function(e){
+            if(e && e.pointerId !== pointer){ return; }
+            pointer = null;
+            b.classList.remove('on');
+        };
+        b.addEventListener('pointerup', up);
+        b.addEventListener('pointercancel', up);
+        buttons.push({ el: b, key: null, fixed: true, release: function(){ up(null); } });
+    }
+
     function releaseAll(){
         if(dpad){ releaseDpad(); }
         buttons.forEach(function(b){ b.release(); });
@@ -125,7 +152,7 @@
         if(text === lastLabels){ return; }
         lastLabels = text;
         ['UP', 'DOWN', 'LEFT', 'RIGHT'].forEach(function(dir){ dpadLabels[dir].textContent = label(dir); });
-        buttons.forEach(function(b){ b.key.textContent = b.fixed ? b.key.textContent : label(b.action); });
+        buttons.forEach(function(b){ if(!b.fixed){ b.key.textContent = label(b.action); } });
     }
 
     function build(){
@@ -150,6 +177,7 @@
         dpad.addEventListener('pointerup', end);
         dpad.addEventListener('pointercancel', end);
 
+        makeJumpButton();
         makeButton('tb-attack', 'ATTACK', 'ATTACK');
         makeButton('tb-guard', 'GUARD', 'GUARD');
         makeButton('tb-potion', 'POTION', 'POTION');
