@@ -2993,6 +2993,7 @@ var BIG_SWORD_HITBOX = { w: 190, h: 150, reach: 1.6 };   // taille de la zone de
 var BIG_SWORD_BLADE = ['9575CD', 'B39DDB'];
 var BIG_SWORD_GUARD = ['FF7043', 'FF5722'];
 var BIG_SWORD_COLORS = { edge: [0x95, 0x75, 0xCD], core: [0xB3, 0x9D, 0xDB], shine: [0xD1, 0xC4, 0xE9] };
+var BIG_SWORD_TRAIL_FADE = 14;      // la traînée agrandie s'efface sur 14 px près des bords de la frame
 var bigSword = false;
 
 function buildBigSwordTexture(scene){
@@ -3010,18 +3011,61 @@ function buildBigSwordTexture(scene){
     var hex = function(i){ return ((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]).toString(16).toUpperCase().padStart(6, '0'); };
     var isBlade = function(i){ return src[i + 3] === 255 && BIG_SWORD_BLADE.indexOf(hex(i)) >= 0; };
     var isGuard = function(i){ return src[i + 3] === 255 && BIG_SWORD_GUARD.indexOf(hex(i)) >= 0; };
+    // traînée du coup : bleu pâle (AFBFFF), en général semi-transparent
+    var isTrail = function(i){ return src[i + 3] > 0 && src[i + 2] >= 230 && src[i] < 0xE0 && src[i + 2] > src[i] + 30; };
+
+    // Agrandit la traînée d'une frame autour de la garde (gx, gy), du même facteur que la lame :
+    // l'ancienne traînée (pixels transparents) est effacée, la nouvelle est fondue par-dessus le personnage.
+    var scaleTrail = function(fx, fy, gx, gy, trail){
+        var y, x, i, x0 = F, x1 = 0, y0 = F, y1 = 0;
+        for(y = 0; y < F; y++){
+            for(x = 0; x < F; x++){
+                if(!trail[y * F + x]){ continue; }
+                x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+                i = ((fy + y) * W + fx + x) * 4;
+                if(src[i + 3] < 255){ dst[i + 3] = 0; }
+            }
+        }
+        // coup tournoyant (traînée plate autour du corps) : on agrandit depuis le centre de la traînée,
+        // surtout en largeur ; sinon depuis la garde, comme la lame
+        var sxF = BIG_SWORD_LENGTH, syF = BIG_SWORD_LENGTH;
+        if(x1 - x0 > 2.5 * (y1 - y0)){
+            gx = (x0 + x1) / 2; gy = (y0 + y1) / 2; syF = 1.25;
+        }
+        for(y = 0; y < F; y++){
+            for(x = 0; x < F; x++){
+                var sx = Math.round(gx + (x - gx) / sxF), sy = Math.round(gy + (y - gy) / syF);
+                if(sx < 0 || sy < 0 || sx >= F || sy >= F || !trail[sy * F + sx]){ continue; }
+                var si = ((fy + sy) * W + fx + sx) * 4, di = ((fy + y) * W + fx + x) * 4;
+                var edge = Math.min(x, y, F - 1 - x, F - 1 - y);         // fondu près des bords de la frame
+                var a = src[si + 3] / 255 * Math.min(1, edge / BIG_SWORD_TRAIL_FADE), da = dst[di + 3] / 255;
+                if(a <= 0){ continue; }
+                var oa = a + da * (1 - a);
+                for(var k = 0; k < 3; k++){
+                    dst[di + k] = Math.round((src[si + k] * a + dst[di + k] * da * (1 - a)) / oa);
+                }
+                dst[di + 3] = Math.round(oa * 255);
+            }
+        }
+    };
 
     for(var fy = 0; fy + F <= H; fy += F){
         for(var fx = 0; fx + F <= W; fx += F){
-            var blade = [], guard = [];
+            var blade = [], guard = [], trail = new Uint8Array(F * F), trailCount = 0;
             for(var y = 0; y < F; y++){
                 for(var x = 0; x < F; x++){
                     var i = ((fy + y) * W + fx + x) * 4;
                     if(isBlade(i)){ blade.push([x, y]); }
                     else if(isGuard(i)){ guard.push([x, y]); }
+                    else if(isTrail(i)){ trail[y * F + x] = 1; trailCount++; }
                 }
             }
-            if(blade.length < 8 || guard.length === 0){ continue; }
+            if(guard.length === 0){ continue; }
+            var gx = 0, gy = 0;
+            guard.forEach(function(p){ gx += p[0]; gy += p[1]; });
+            gx /= guard.length; gy /= guard.length;
+            if(trailCount >= 20){ scaleTrail(fx, fy, gx, gy, trail); }
+            if(blade.length < 8){ continue; }
             // axe de la lame : direction principale du nuage de pixels violets
             var mx = 0, my = 0;
             blade.forEach(function(p){ mx += p[0]; my += p[1]; });
@@ -3036,9 +3080,6 @@ function buildBigSwordTexture(scene){
             var a0 = Infinity, a1 = -Infinity;
             blade.forEach(function(p){ var a = (p[0] - mx) * ux + (p[1] - my) * uy; a0 = Math.min(a0, a); a1 = Math.max(a1, a); });
             // la garde est à l'extrémité la plus proche des pixels orange
-            var gx = 0, gy = 0;
-            guard.forEach(function(p){ gx += p[0]; gy += p[1]; });
-            gx /= guard.length; gy /= guard.length;
             var e0x = mx + ux * a0, e0y = my + uy * a0, e1x = mx + ux * a1, e1y = my + uy * a1;
             var d0 = Math.hypot(gx - e0x, gy - e0y), d1 = Math.hypot(gx - e1x, gy - e1y);
             if(Math.min(d0, d1) > 14){ continue; }            // garde trop loin : lame non reconnue
