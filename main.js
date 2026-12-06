@@ -248,6 +248,7 @@ function preload(){
     this.load.spritesheet('seal','assets/Sprites/fx.png', {frameWidth : 170, frameHeight : 170});
 
     this.load.spritesheet('hero', 'assets/Sprites/hero.png',{frameWidth: 170, frameHeight: 170});
+    this.load.spritesheet('heroBigIdle', 'assets/Sprites/heroBigIdle.png',{frameWidth: 170, frameHeight: 170});   // pose à l'arrêt avec l'épée massive
 
     this.load.spritesheet('enemy', 'assets/Sprites/enemy.png',{frameWidth: 200, frameHeight: 200});
     this.load.spritesheet('theEnemyBoss', 'assets/Sprites/boss1.png',{frameWidth: 288, frameHeight: 288});
@@ -261,6 +262,7 @@ function create(){
     darkenSpearManTunic(this);          // avant les animations, qui gardent une référence aux frames de la texture
     this.events.on('postupdate', applyGoldenTextures);   // ennemis dorés : texture dorée à chaque frame
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyGoldenTextures); }, this);
+    recolorPurpleTrail(this);           // traînée violette de l'attaque en l'air -> bleue, avant les animations
     buildBigSwordTexture(this);         // épée massive (touche 0)
     bigSword = false;
     this.events.on('postupdate', applyBigSwordTexture);
@@ -2986,14 +2988,18 @@ function applyGoldenTextures(){
 // ===============================================================================================
 // ÉPÉE MASSIVE (touche 0) : lame plus longue et plus épaisse, zone de coup plus grande.
 // La texture 'heroBig' est une copie de hero.png où, dans chaque frame, la lame (pixels violets) est
-// étirée depuis la garde (pixels orange) : BIG_SWORD_LENGTH en longueur, BIG_SWORD_THICK en épaisseur.
+// remplacée par une grande lame d'acier (même dessin que heroBigIdle.png) partant de la garde (pixels
+// orange) : BIG_SWORD_LENGTH fois plus longue, BIG_SWORD_HALF_WIDTH px de demi-largeur.
+// À l'arrêt, le joueur prend la pose de assets/Sprites/heroBigIdle.png (4 frames, comme l'idle normal).
 var BIG_SWORD_LENGTH = 1.7;
-var BIG_SWORD_THICK = 2.8;
+var BIG_SWORD_HALF_WIDTH = 4.5;
 var BIG_SWORD_HITBOX = { w: 190, h: 150, reach: 1.6 };   // taille de la zone de coup, portée x1.6
 var BIG_SWORD_BLADE = ['9575CD', 'B39DDB'];
 var BIG_SWORD_GUARD = ['FF7043', 'FF5722'];
-var BIG_SWORD_COLORS = { edge: [0x95, 0x75, 0xCD], core: [0xB3, 0x9D, 0xDB], shine: [0xD1, 0xC4, 0xE9] };
-var BIG_SWORD_TRAIL_EXTRA = ['AB47BC'];   // autres couleurs de traînée (violet de l'attaque spéciale en l'air)
+var BIG_SWORD_COLORS = {                                // couleurs de heroBigIdle.png
+    outline: [0x54, 0x57, 0x5D], steel: [0x9A, 0xAC, 0xB6], fuller: [0x83, 0x80, 0x8A],
+    guard: [0xB2, 0x4B, 0x56], guardDark: [0x79, 0x4F, 0x4A],
+};
 var BIG_SWORD_TRAIL_FADE = 14;      // la traînée agrandie s'efface sur 14 px près des bords de la frame
 var bigSword = false;
 
@@ -3012,17 +3018,9 @@ function buildBigSwordTexture(scene){
     var hex = function(i){ return ((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]).toString(16).toUpperCase().padStart(6, '0'); };
     var isBlade = function(i){ return src[i + 3] === 255 && BIG_SWORD_BLADE.indexOf(hex(i)) >= 0; };
     var isGuard = function(i){ return src[i + 3] === 255 && BIG_SWORD_GUARD.indexOf(hex(i)) >= 0; };
-    // traînée du coup : bleu pâle (AFBFFF, B6C5FF), ou violette (AB47BC, attaque spéciale en l'air), semi-transparente
-    var isTrail = function(i){
-        if(src[i + 3] === 0){ return false; }
-        if(src[i + 2] >= 230 && src[i] < 0xE0 && src[i + 2] > src[i] + 30){ return true; }
-        if(src[i + 3] === 255){ return false; }
-        // le canvas arrondit un peu les couleurs semi-transparentes : comparaison avec tolérance
-        return BIG_SWORD_TRAIL_EXTRA.some(function(h){
-            var v = parseInt(h, 16);
-            return Math.abs(src[i] - (v >> 16)) <= 6 && Math.abs(src[i + 1] - ((v >> 8) & 255)) <= 6 && Math.abs(src[i + 2] - (v & 255)) <= 6;
-        });
-    };
+    // traînée du coup : bleu pâle (AFBFFF, B6C5FF), en général semi-transparente
+    var isTrail = function(i){ return src[i + 3] > 0 && src[i + 2] >= 230 && src[i] < 0xE0 && src[i + 2] > src[i] + 30; };
+    var setColor = function(i, c){ dst[i] = c[0]; dst[i + 1] = c[1]; dst[i + 2] = c[2]; dst[i + 3] = 255; };
 
     // Agrandit la traînée d'une frame autour de la garde (gx, gy), du même facteur que la lame :
     // l'ancienne traînée (pixels transparents) est effacée, la nouvelle est fondue par-dessus le personnage.
@@ -3075,6 +3073,10 @@ function buildBigSwordTexture(scene){
             guard.forEach(function(p){ gx += p[0]; gy += p[1]; });
             gx /= guard.length; gy /= guard.length;
             if(trailCount >= 20){ scaleTrail(fx, fy, gx, gy, trail); }
+            guard.forEach(function(p){                          // garde et pommeau : rouge, comme heroBigIdle
+                var gi = ((fy + p[1]) * W + fx + p[0]) * 4;
+                setColor(gi, hex(gi) === 'FF5722' ? BIG_SWORD_COLORS.guardDark : BIG_SWORD_COLORS.guard);
+            });
             if(blade.length < 8){ continue; }
             // axe de la lame : direction principale du nuage de pixels violets
             var mx = 0, my = 0;
@@ -3096,19 +3098,27 @@ function buildBigSwordTexture(scene){
             var hx = d0 < d1 ? e0x : e1x, hy = d0 < d1 ? e0y : e1y;
             if(d0 >= d1){ ux = -ux; uy = -uy; }               // u va de la garde vers la pointe
             var nx = -uy, ny = ux;
-            // nouvelle lame redessinée le long du même axe : bord sombre, cœur clair, pointe effilée
+            // nouvelle lame d'acier le long du même axe : contour sombre, gouttière centrale, pointe arrondie,
+            // puis une garde rouge en travers, comme sur heroBigIdle.png
             var len = (a1 - a0 + 1) * BIG_SWORD_LENGTH;
-            var half = 1.5 * BIG_SWORD_THICK;
+            var half = BIG_SWORD_HALF_WIDTH;
             for(var y2 = 0; y2 < F; y2++){
                 for(var x2 = 0; x2 < F; x2++){
                     var qa = (x2 - hx) * ux + (y2 - hy) * uy;
-                    if(qa < 0 || qa > len){ continue; }
+                    if(qa < -2.5 || qa > len){ continue; }
                     var qb = Math.abs((x2 - hx) * nx + (y2 - hy) * ny);
-                    var w = Math.min(half, (len - qa) * 0.8 + 0.5);    // pointe
-                    if(qb > w){ continue; }
-                    var c = (qb > w - 1.2) ? BIG_SWORD_COLORS.edge : (qb < 0.7 ? BIG_SWORD_COLORS.shine : BIG_SWORD_COLORS.core);
                     var di = ((fy + y2) * W + fx + x2) * 4;
-                    dst[di] = c[0]; dst[di + 1] = c[1]; dst[di + 2] = c[2]; dst[di + 3] = 255;
+                    if(qa < 0){                                     // garde
+                        if(qb > half + 2){ continue; }
+                        setColor(di, (qa < -2 || qa > -0.5 || qb > half + 1) ? BIG_SWORD_COLORS.guardDark : BIG_SWORD_COLORS.guard);
+                        continue;
+                    }
+                    var tipStart = len - half;                      // pointe arrondie
+                    var w = qa < tipStart ? half : Math.sqrt(Math.max(0, half * half - (qa - tipStart) * (qa - tipStart)));
+                    if(qb > w){ continue; }
+                    var c = (qb > w - 1.1) ? BIG_SWORD_COLORS.outline
+                          : (qb < 0.9 && qa < len - half - 2) ? BIG_SWORD_COLORS.fuller : BIG_SWORD_COLORS.steel;
+                    setColor(di, c);
                 }
             }
         }
@@ -3118,9 +3128,58 @@ function buildBigSwordTexture(scene){
 }
 
 // Les animations du joueur utilisent 'hero' : avec l'épée massive, il reprend la même frame dans 'heroBig'
+// À l'arrêt (anim 'idle', frames 0 à 3 de hero), il prend la pose de heroBigIdle (mêmes numéros de frame).
 function applyBigSwordTexture(){
     if(!bigSword || !player || !player.active){ return; }
-    if(player.texture.key === 'hero'){ player.setTexture('heroBig', player.frame.name); }
+    var idle = player.anims.currentAnim && player.anims.currentAnim.key === 'idle';
+    var wanted = idle ? 'heroBigIdle' : 'heroBig';
+    if(player.texture.key !== wanted){ player.setTexture(wanted, player.frame.name); }
+}
+
+// La traînée violette de l'attaque spéciale en l'air (frames 82 à 90) devient bleue comme les autres.
+// Les pixels semi-transparents prennent la couleur bleue ; là où la traînée passe devant le personnage
+// (pixels déjà mélangés), on remplace la part de violet par la même part de bleu.
+var HERO_PURPLE_TRAIL = [0xAB, 0x47, 0xBC];
+var HERO_BLUE_TRAIL = [0xAF, 0xBF, 0xFF];
+var HERO_TRAIL_ALPHA = 147 / 255;
+function recolorPurpleTrail(scene){
+    var texture = scene.textures.get('hero');
+    if(texture.customData.purpleTrailRecolored){ return; }
+    var img = texture.getSourceImage();
+    var canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    var cols = Math.floor(img.width / 170);
+    for(var f = 82; f <= 90; f++){
+        var x0 = (f % cols) * 170, y0 = Math.floor(f / cols) * 170;
+        var pixels = ctx.getImageData(x0, y0, 170, 170);
+        var d = pixels.data;
+        for(var p = 0; p < d.length; p += 4){
+            if(d[p + 3] === 0){ continue; }
+            if(d[p + 3] < 255){
+                // le canvas arrondit un peu les couleurs semi-transparentes : comparaison avec tolérance
+                if(Math.abs(d[p] - HERO_PURPLE_TRAIL[0]) <= 8 && Math.abs(d[p + 1] - HERO_PURPLE_TRAIL[1]) <= 8 && Math.abs(d[p + 2] - HERO_PURPLE_TRAIL[2]) <= 8){
+                    d[p] = HERO_BLUE_TRAIL[0]; d[p + 1] = HERO_BLUE_TRAIL[1]; d[p + 2] = HERO_BLUE_TRAIL[2];
+                }
+                continue;
+            }
+            // pixel opaque teinté de violet (teinte 280-300°, assez saturée) : la lame (262°) n'est pas touchée
+            var r = d[p], g = d[p + 1], b = d[p + 2];
+            var max = Math.max(r, g, b), min = Math.min(r, g, b);
+            if(max !== b || max - min < 40){ continue; }
+            var hue = 60 * (4 + (r - g) / (max - min));
+            if(hue < 280 || hue > 300){ continue; }
+            for(var k = 0; k < 3; k++){
+                d[p + k] = Math.max(0, Math.min(255, Math.round(d[p + k] + HERO_TRAIL_ALPHA * (HERO_BLUE_TRAIL[k] - HERO_PURPLE_TRAIL[k]))));
+            }
+        }
+        ctx.putImageData(pixels, x0, y0);
+    }
+    scene.textures.remove('hero');
+    scene.textures.addSpriteSheet('hero', canvas, { frameWidth: 170, frameHeight: 170 });
+    scene.textures.get('hero').customData.purpleTrailRecolored = true;
 }
 
 function toggleBigSword(){
@@ -3133,7 +3192,7 @@ function toggleBigSword(){
     }else{
         colideATK.setSize(100, 100);
         colideATK.body.setSize(100, 100);
-        if(player.texture.key === 'heroBig'){ player.setTexture('hero', player.frame.name); }
+        if(player.texture.key === 'heroBig' || player.texture.key === 'heroBigIdle'){ player.setTexture('hero', player.frame.name); }
     }
 }
 
