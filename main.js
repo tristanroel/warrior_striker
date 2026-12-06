@@ -248,11 +248,10 @@ var nameBoxes, nameLetterTexts, nameTitleText, nameHintText;
 var scoreBoardBg, scoreBoardTitle, scoreBoardSource, scoreBoardRows, scoreBoardHint;
 var currentScene;                  // la scène, pour pouvoir redémarrer depuis un événement clavier / manette
 // CHRONO (speedrun) : démarre au lancement de la partie, s'arrête à la mort ou quand le boss est vaincu.
-// Seules les parties gagnées comptent pour le tableau TIME ATTACK ; la touche de debug 0 invalide la course.
+// Seules les parties gagnées comptent pour le tableau TIME ATTACK.
 var runStartTime = null;           // moment du départ (temps du jeu, ms)
 var runTime = 0;                   // temps de la course (ms)
 var runFinished = false;
-var runInvalid = false;
 var chronoText, tallyTimeText;
 var menuLockUntil = 0;             // écran de fin : appuis ignorés jusqu'à ce moment (performance.now())
 var NAME_SCREEN_LOCK_MS = 1000;    // à l'ouverture de la saisie du nom (les J pour passer le décompte ne valident pas le nom)
@@ -330,7 +329,6 @@ function create(){
     runStartTime = null;
     runTime = 0;
     runFinished = false;
-    runInvalid = false;
     goldenMarksPassed = 0;
     goldenQueued = 0;
     currentScene = this;
@@ -884,38 +882,6 @@ function create(){
     touchesAttack = null;
     applyKeyBindings();
     touchesAttack.enabled = false;
-
-    // DEBUG (test) : téléportations. resetBlockCounter et goldenMarksPassed prennent la valeur qu'ils ont
-    // à cet endroit dans une partie normale, pour que la suite du niveau se déroule de la même façon.
-    var teleportPlayer = function(x, y, resetCount, goldenMarks, label){
-        if(theBossIsHere || GameOver){ return; }           // évite de détruire le boss déjà présent
-        while(startGame){ startGameEvent(); }               // tableau des scores / écran titre : lance la partie
-        hittableObject.clear(true, true);                   // comme en passant un bloc reset
-        resetBlockCounter = resetCount;
-        goldenMarksPassed = goldenMarks;                    // pas d'ennemis dorés en file d'attente
-        goldenQueued = 0;
-        runInvalid = true;                                  // course non valable pour le TIME ATTACK
-        chronoText.setColor(css(PALETTE.red));
-        player.setPosition(x, y);
-        player.setVelocity(0, 0);
-        spawnDetector.body.position.x = player.x - 390;
-        spawnDetector.body.position.y = player.y - 240;
-        console.log('DEBUG : téléportation ' + label);
-    };
-    // Touche 9 : juste avant l'entrée de l'arène du boss. Le boss apparaît sur le spawner ItemOne de la
-    // tuile (577, 26), seulement si resetBlockCounter >= 5. On met le compteur à 4 : le bloc reset de
-    // l'entrée (tuile 563, 24) le fait passer à 5, puis le boss apparaît quand on avance dans l'arène.
-    var teleportToBoss = function(){ teleportPlayer(40100, 1790, 4, 3, 'devant le boss'); };
-    // Touche 8 : dans le château, juste après l'entrée (sol à y = 1800). Dans une partie normale, on y
-    // arrive après 2 blocs reset (x 10960 et 18232) et 2 quarts du parcours.
-    var teleportToCastle = function(){ teleportPlayer(22600, 1700, 2, 2, 'dans le château'); };
-    this.input.keyboard.on('keydown-NINE', teleportToBoss);
-    this.input.keyboard.on('keydown-NUMPAD_NINE', teleportToBoss);
-    this.input.keyboard.on('keydown-EIGHT', teleportToCastle);
-    this.input.keyboard.on('keydown-NUMPAD_EIGHT', teleportToCastle);
-    // touche 0 : épée massive (activer / désactiver)
-    this.input.keyboard.on('keydown-ZERO', toggleBigSword);
-    this.input.keyboard.on('keydown-NUMPAD_ZERO', toggleBigSword);
 
     // ===============================================================================================
     // ENTRÉES UNIFIÉES CLAVIER + MANETTE
@@ -3691,15 +3657,6 @@ function applyControlHelpDevice(){
     if(controlHelp.texture.key !== wanted){ controlHelp.setTexture(wanted, controlHelp.frame.name); }
 }
 
-// Touche 0 (debug) : bascule l'épée massive ; la course n'est alors plus valable pour le TIME ATTACK
-function toggleBigSword(){
-    setBigSword(!bigSword);
-    if(bigSword){
-        runInvalid = true;
-        chronoText.setColor(css(PALETTE.red));
-    }
-}
-
 function setBigSword(on){
     bigSword = on;
     if(bigSword){
@@ -4471,9 +4428,9 @@ function qualifiesForLeaderboard(score){
     return score > 0 && qualifiesForBoard('score', score);
 }
 
-// Le temps entre au tableau TIME ATTACK : boss vaincu, sans la touche de debug
+// Le temps entre au tableau TIME ATTACK : boss vaincu
 function timeQualifies(){
-    return gameIsFinish === true && !runInvalid && runTime > 0 && qualifiesForBoard('time', runTime);
+    return gameIsFinish === true && runTime > 0 && qualifiesForBoard('time', runTime);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -4523,7 +4480,7 @@ function submitOnlineScores(name, flag){
         lastSubmitted.score = { name: name, value: Number(Score), flag: flag };
         rows.push({ category: 'score', name: name, value: Number(Score), flag: flag });
     }
-    if(gameIsFinish === true && !runInvalid && runTime > 0){
+    if(gameIsFinish === true && runTime > 0){
         lastSubmitted.time = { name: name, value: Math.round(runTime), flag: flag };
         rows.push({ category: 'time', name: name, value: Math.round(runTime), flag: flag });
     }
@@ -4765,8 +4722,8 @@ function startTally(time){
     tallyText.setText(': ' + Money);
     tallyIcon.setVisible(true);
     tallyText.setVisible(true);
-    if(gameIsFinish){                                   // victoire : temps de la course (* : touche de debug utilisée)
-        tallyTimeText.setText('TIME ' + formatTime(runTime) + (runInvalid ? ' *' : '')).setVisible(true);
+    if(gameIsFinish){                                   // victoire : temps de la course
+        tallyTimeText.setText('TIME ' + formatTime(runTime)).setVisible(true);
     }
 }
 
@@ -4935,7 +4892,7 @@ var KEY_ACTION_LABELS = { LEFT: 'MOVE LEFT', RIGHT: 'MOVE RIGHT', UP: 'JUMP / UP
 var DEFAULT_KEY_BINDINGS = { LEFT: [81, 65], RIGHT: [68], UP: [90, 87], DOWN: [83], ATTACK: [74], GUARD: [73], POTION: [75] };
 var ARROW_KEYS = { LEFT: 37, RIGHT: 39, UP: 38, DOWN: 40 };
 var PAUSE_KEY = 27;                                         // Échap
-var RESERVED_KEYS = [27, 48, 56, 57, 96, 104, 105];         // Échap, et touches de debug 0 / 8 / 9 (+ pavé numérique)
+var RESERVED_KEYS = [27];                                   // Échap (options)
 var keyBindings = loadKeyBindings();
 
 function copyBindings(src){
