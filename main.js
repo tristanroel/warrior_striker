@@ -245,7 +245,7 @@ var endScreen = null;              // null, 'nameEntry' (saisie du nom) ou 'wait
 var nameSlots = [];                // lettres déjà validées
 var nameLetterIndex = 0;           // lettre proposée dans la case en cours (index dans NAME_LETTERS)
 var nameBoxes, nameLetterTexts, nameTitleText, nameHintText;
-var scoreBoardBg, scoreBoardTitle, scoreBoardRows, scoreBoardHint;
+var scoreBoardBg, scoreBoardTitle, scoreBoardSource, scoreBoardRows, scoreBoardHint;
 var currentScene;                  // la scène, pour pouvoir redémarrer depuis un événement clavier / manette
 // CHRONO (speedrun) : démarre au lancement de la partie, s'arrête à la mort ou quand le boss est vaincu.
 // Seules les parties gagnées comptent pour le tableau TIME ATTACK ; la touche de debug 0 invalide la course.
@@ -4476,6 +4476,88 @@ function timeQualifies(){
     return gameIsFinish === true && !runInvalid && runTime > 0 && qualifiesForBoard('time', runTime);
 }
 
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// TABLEAU EN LIGNE (Supabase, API REST) : table 'scores' (voir supabase/scores.sql)
+// Laisser SUPABASE_URL ou SUPABASE_ANON_KEY vide = jeu hors ligne (tableau local, marqué LOCAL SCORES).
+// N'utiliser QUE la clé publique 'anon' : jamais la clé 'service_role'.
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+var SUPABASE_URL = '';              // ex. 'https://abcdefghijklmnop.supabase.co'
+var SUPABASE_ANON_KEY = '';         // clé 'anon' / 'publishable' du projet
+var ONLINE_TIMEOUT_MS = 6000;
+var onlineBoards = { score: null, time: null };   // dernière liste reçue par catégorie
+var onlineFailed = { score: false, time: false }; // le dernier chargement a échoué
+var onlinePending = null;           // Promise de l'envoi en cours (le chargement l'attend)
+var lastSubmitted = { score: null, time: null };  // {name, value, flag} envoyé à la fin de la partie (surligné)
+
+function onlineEnabled(){
+    return !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.fetch);
+}
+
+function supabaseRequest(path, options){
+    var headers = { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY };
+    Object.keys(options.headers || {}).forEach(function(k){ headers[k] = options.headers[k]; });
+    var controller = window.AbortController ? new AbortController() : null;
+    var timer = controller ? setTimeout(function(){ controller.abort(); }, ONLINE_TIMEOUT_MS) : null;
+    return fetch(SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/' + path, {
+        method: options.method || 'GET',
+        headers: headers,
+        body: options.body,
+        signal: controller ? controller.signal : undefined,
+    }).then(function(res){
+        if(timer){ clearTimeout(timer); }
+        if(!res.ok){ throw new Error('Supabase ' + res.status); }
+        return res;
+    }, function(err){
+        if(timer){ clearTimeout(timer); }
+        throw err;
+    });
+}
+
+// Envoie les résultats de la partie (en plus de l'enregistrement local)
+function submitOnlineScores(name, flag){
+    lastSubmitted = { score: null, time: null };
+    var rows = [];
+    if(Score > 0){
+        lastSubmitted.score = { name: name, value: Number(Score), flag: flag };
+        rows.push({ category: 'score', name: name, value: Number(Score), flag: flag });
+    }
+    if(gameIsFinish === true && !runInvalid && runTime > 0){
+        lastSubmitted.time = { name: name, value: Math.round(runTime), flag: flag };
+        rows.push({ category: 'time', name: name, value: Math.round(runTime), flag: flag });
+    }
+    if(!onlineEnabled() || rows.length === 0){ return; }
+    onlineBoards = { score: null, time: null };     // à recharger pour y voir la nouvelle entrée
+    onlinePending = supabaseRequest('scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify(rows),
+    }).catch(function(err){ console.warn('Score en ligne non envoyé :', err); });
+}
+
+// Charge une catégorie ; cb(liste au format du tableau local) ou cb(null) en cas d'échec
+function fetchOnlineBoard(category, cb){
+    var b = BOARDS[category];
+    var order = (category === 'time') ? 'value.asc' : 'value.desc';
+    var wait = onlinePending || Promise.resolve();
+    wait.then(function(){
+        return supabaseRequest('scores?select=name,flag,value&category=eq.' + category + '&order=' + order + ',created_at.asc&limit=' + LEADERBOARD_SIZE, {});
+    }).then(function(res){ return res.json(); }).then(function(data){
+        if(!Array.isArray(data)){ throw new Error('réponse inattendue'); }
+        var list = data.filter(function(e){ return e && typeof e.name === 'string' && typeof e.value === 'number'; }).map(function(e){
+            var entry = { name: e.name.slice(0, NAME_MAX_LENGTH), flag: e.flag };
+            entry[b.field] = e.value;
+            return entry;
+        });
+        onlineBoards[category] = list;
+        onlineFailed[category] = false;
+        cb(list);
+    }).catch(function(err){
+        console.warn('Tableau en ligne indisponible :', err);
+        onlineFailed[category] = true;
+        cb(null);
+    });
+}
+
 // Chrono : 'mm:ss.cc' (ou 'h:mm:ss.cc' au-delà d'une heure)
 function formatTime(ms){
     var cs = Math.floor(ms / 10) % 100;
@@ -4506,6 +4588,7 @@ function createScoreBoardUI(scene){
     // fond : avant-dernière frame de controlHelp.png (comme le menu des options)
     scoreBoardBg = scene.add.image(750, 440, 'controlHelpBg').setScale(1.5).setScrollFactor(0,0).setDepth(5);
     scoreBoardTitle = scene.add.text(750, 260, '', style('40px', css(PALETTE.gold))).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    scoreBoardSource = scene.add.text(750, 302, '', style('14px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     scoreBoardRows = [];
     var poolSize = Math.ceil((BOARD_BOTTOM - BOARD_TOP) / BOARD_ROW_H) + 2;
     for(var i = 0; i < poolSize; i++){
@@ -4523,11 +4606,41 @@ function createScoreBoardUI(scene){
 
 function showBoard(category){
     boardCategory = category;
-    boardData = loadBoard(category);
     boardPhaseStart = null;                             // l'horloge démarre à la 1re mise à jour
     boardEndReachedAt = null;
     scoreBoardTitle.setText(BOARDS[category].title);
+    if(onlineEnabled() && onlineBoards[category]){
+        setBoardSource(category, onlineBoards[category], 'online');
+    }else{
+        setBoardSource(category, loadBoard(category), onlineEnabled() ? 'loading' : 'local');
+    }
     renderBoard(0);
+    if(onlineEnabled()){
+        fetchOnlineBoard(category, function(list){
+            if(!scoreView || boardCategory !== category){ return; }   // le tableau a changé entre-temps
+            if(list){ setBoardSource(category, list, 'online'); }
+            else if(boardSource !== 'online'){ setBoardSource(category, loadBoard(category), 'local'); }
+        });
+    }
+}
+
+// boardSource : 'online', 'loading' (liste locale en attendant) ou 'local' (hors ligne / non configuré)
+var boardSource = 'local';
+var boardHighlight = -1;
+function setBoardSource(category, data, source){
+    boardData = data;
+    boardSource = source;
+    if(source === 'online'){
+        var sent = lastSubmitted[category];
+        var field = BOARDS[category].field;
+        boardHighlight = !sent ? -1 : data.findIndex(function(e){ return e.name === sent.name && e[field] === sent.value && e.flag === sent.flag; });
+    }else{
+        boardHighlight = (category === 'score') ? lastAddedRank : lastAddedTimeRank;
+    }
+    if(scoreBoardSource){
+        scoreBoardSource.setText(source === 'online' ? 'WORLD' : (source === 'loading' ? 'CONNECTING...' : 'LOCAL SCORES'));
+        scoreBoardSource.setColor(css(source === 'online' ? PALETTE.bluePale : PALETTE.white));
+    }
 }
 
 function boardRowCount(){
@@ -4535,7 +4648,7 @@ function boardRowCount(){
 }
 
 function renderBoard(offset){
-    var highlight = (boardCategory === 'score') ? lastAddedRank : lastAddedTimeRank;
+    var highlight = boardHighlight;
     var first = Math.floor(offset / BOARD_ROW_H);
     var rows = boardRowCount();
     var field = BOARDS[boardCategory].field;
@@ -4583,12 +4696,13 @@ function leaveScoreBoard(){
     scoreView = false;
     lastAddedRank = -1;
     lastAddedTimeRank = -1;
+    lastSubmitted = { score: null, time: null };
     titleShownAt = null;                                // le compte des 10 s repart
     setScoreBoardVisible(false);
 }
 
 function setScoreBoardVisible(visible){
-    [scoreBoardBg, scoreBoardTitle, scoreBoardHint].forEach(function(obj){ obj.setVisible(visible); });
+    [scoreBoardBg, scoreBoardTitle, scoreBoardSource, scoreBoardHint].forEach(function(obj){ obj.setVisible(visible); });
     if(!visible){
         scoreBoardRows.forEach(function(row){ [row.rank, row.flag, row.name, row.value].forEach(function(o){ o.setVisible(false); }); });
     }
@@ -4735,6 +4849,7 @@ function finishNameEntry(){
     localStorage.setItem('flag', flagIndex);
     if(qualifiesForLeaderboard(Score)){ lastAddedRank = addToBoard('score', name, Number(Score), flagIndex); }
     if(timeQualifies()){ lastAddedTimeRank = addToBoard('time', name, Math.round(runTime), flagIndex); }
+    submitOnlineScores(name, flagIndex);
     nameFlag.setAlpha(1);
     nameHintText.setText(hintAttack() + ' : REPLAY');
     endScreen = 'waitRestart';
