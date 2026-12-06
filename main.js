@@ -213,6 +213,9 @@ var nameLetterIndex = 0;           // lettre proposée dans la case en cours (in
 var nameBoxes, nameLetterTexts, nameTitleText, nameHintText;
 var scoreBoardBg, scoreBoardTitle, scoreBoardRows, scoreBoardHint;
 var currentScene;                  // la scène, pour pouvoir redémarrer depuis un événement clavier / manette
+var menuLockUntil = 0;             // écran de fin : appuis ignorés jusqu'à ce moment (performance.now())
+var NAME_SCREEN_LOCK_MS = 1000;    // à l'ouverture de la saisie du nom (les J pour passer le décompte ne valident pas le nom)
+var STEP_LOCK_MS = 400;            // entre deux validations (nom -> pays -> rejouer)
 var TITLE_IDLE_MS = 10000;         // écran titre sans lancer la partie pendant 10 s -> retour au tableau des scores
 var titleShownAt = null;           // moment où l'écran titre s'est affiché
 var gameIsFinish;
@@ -3761,6 +3764,7 @@ function finishTally(){
 function openEndScreen(){
     nameSlots = [];
     nameLetterIndex = 0;
+    menuLockUntil = performance.now() + NAME_SCREEN_LOCK_MS;
     if(!qualifiesForLeaderboard(Score)){
         endScreen = 'waitRestart';
         return;
@@ -3797,6 +3801,7 @@ function updateNameEntry(time){
 // Nom terminé -> choix du pays (gauche / droite)
 function startFlagSelect(){
     endScreen = 'flagSelect';
+    menuLockUntil = performance.now() + STEP_LOCK_MS;
     nameLetterTexts.forEach(function(t, i){ t.setText(nameSlots[i] || '').setAlpha(1); });
     nameFlag.setFrame(flagIndex).setVisible(true);
     nameHintText.setText(FLAG_HINT).setY(505);
@@ -3810,6 +3815,7 @@ function finishNameEntry(){
     nameFlag.setAlpha(1);
     nameHintText.setText('J : REPLAY');
     endScreen = 'waitRestart';
+    menuLockUntil = performance.now() + STEP_LOCK_MS;
 }
 
 // Appelée par pushInput (clavier et manette). Renvoie true si l'action a servi à l'écran de fin.
@@ -3818,6 +3824,7 @@ function handleMenuInput(action){
         if(action === 'ATTACK'){ finishTally(); }      // passe le décompte
         return true;
     }
+    if(endScreen !== null && performance.now() < menuLockUntil){ return true; }   // appui trop tôt : ignoré
     if(endScreen === 'nameEntry'){
         var n = NAME_LETTERS.length;
         if(action === 'UP'){ nameLetterIndex = (nameLetterIndex + 1) % n; }
