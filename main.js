@@ -1087,7 +1087,8 @@ function create(){
     });
     this.anims.create({                                         // attaque en dash : préparation (71-73), saut (44-45), coup vertical (46-47)
         key: 'dashAttack',
-        frames: this.anims.generateFrameNumbers('hero',{frames: [71, 72, 73, 44, 45, 46, 47, 48, 49, 50]}),
+        frames: this.anims.generateFrameNumbers('hero',{frames: [71, 72, 73, 44, 45, 46, 47, 48, 49]})
+            .concat([{ key: 'hero', frame: 50, duration: 110 }]),   // dernière frame ~3x plus longue (55 + 110 ms)
         frameRate: 18,
     });
     this.anims.create({
@@ -2161,19 +2162,17 @@ function dashAttack(){
         var index = player.anims.currentFrame.index;
         if(index === 6){ player.data.list.Eject = 2; placeAttack(50); swordAir.play(); }   // coup vertical (46)
         if(index === 8){ colideATK.setX(0); player.data.list.Eject = 0; }
-        if(index === 10){                                                         // fin
-            counterMovePlayer = 0;
-            attackinground = false;
-            canShoryu = true;
-        }
     });
+    // La fin (joueur libre) est gérée dans updateDashAttack() quand l'animation est terminée,
+    // pour que la dernière frame (plus longue) soit affichée en entier.
 }
 
 // Vitesse pendant l'attaque en dash (appelée chaque frame, après le bloc qui remet la vitesse à 0)
 function updateDashAttack(){
     if(player.anims.currentAnim === null || player.anims.currentAnim.key !== 'dashAttack' || (!player.anims.isPlaying && !player.anims.isPaused)){
-        counterMovePlayer = 0;                          // animation interrompue : le joueur reprend la main
+        counterMovePlayer = 0;                          // animation terminée (ou interrompue) : le joueur reprend la main
         attackinground = false;
+        canShoryu = true;
         colideATK.setX(0);
         return;
     }
