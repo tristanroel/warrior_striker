@@ -46,6 +46,9 @@ var DASH_TOTAL_MS = 312;    // glissade qui ralentit jusqu'à l'arrêt (frame 92
 var DASH_SPEED = 2.5;       // × la vitesse de marche (distance ≈ 76 px × DASH_SPEED)
 var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
 var DASH_ATTACK_STATE = 41; // attaque en dash : J pendant le dash
+// Attaques au sol que le dash peut interrompre (dash cancel) : chaîne J,J,J (1, 2), Ultra (33),
+// Spinning (35), Shield Tackle (36), attaque en dash (41). Pas en garde, knockback, escalade ni mort.
+var DASH_CANCELABLE = [1, 2, 33, 35, 36, DASH_ATTACK_STATE];
 
 
 // MANETTE
@@ -875,8 +878,8 @@ function create(){
     // Lance l'attaque spéciale si les conditions sont remplies. Renvoie true si elle part.
     var triggerSpecial = function(name){
         var special = player.data.list.special;
-        if(name === 'dashLeft' || name === 'dashRight'){            // dash : gratuit, au sol, joueur libre
-            if(playerInGround === true && counterMovePlayer === 0){
+        if(name === 'dashLeft' || name === 'dashRight'){            // dash : gratuit, au sol, joueur libre ou en attaque
+            if(playerInGround === true && (counterMovePlayer === 0 || DASH_CANCELABLE.indexOf(counterMovePlayer) !== -1)){
                 startDash(name === 'dashLeft' ? -1 : 1);
                 return true;
             }
@@ -2119,6 +2122,19 @@ function heroRight(){
 
 // DASH : course rapide de DASH_MOVE_MS, puis rétablissement, avec des images rémanentes derrière le joueur
 function startDash(dir){
+    // Dash cancel : on nettoie ce qu'une attaque en cours a pu laisser (zone de coup, gravité, chaîne...)
+    colideATK.setX(0);
+    player.data.list.Eject = 0;
+    attackinground = false;
+    attackBufferUntil = 0;                              // pas de coup mémorisé qui repartirait après le dash
+    countTest = 0;
+    canShoryu = true;
+    playerCanFall = true;
+    player.setGravityY(0);
+    player.body.checkCollision.right = true;
+    player.body.checkCollision.left = true;
+    if(player.anims.isPaused){ player.anims.resume(); } // figée par un coup qui vient de toucher
+
     counterMovePlayer = DASH_STATE;
     dashDir = dir;
     dashStartTime = nowTime;
