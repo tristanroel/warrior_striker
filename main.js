@@ -2993,6 +2993,7 @@ var BIG_SWORD_HITBOX = { w: 190, h: 150, reach: 1.6 };   // taille de la zone de
 var BIG_SWORD_BLADE = ['9575CD', 'B39DDB'];
 var BIG_SWORD_GUARD = ['FF7043', 'FF5722'];
 var BIG_SWORD_COLORS = { edge: [0x95, 0x75, 0xCD], core: [0xB3, 0x9D, 0xDB], shine: [0xD1, 0xC4, 0xE9] };
+var BIG_SWORD_TRAIL_EXTRA = ['AB47BC'];   // autres couleurs de traînée (violet de l'attaque spéciale en l'air)
 var BIG_SWORD_TRAIL_FADE = 14;      // la traînée agrandie s'efface sur 14 px près des bords de la frame
 var bigSword = false;
 
@@ -3011,8 +3012,17 @@ function buildBigSwordTexture(scene){
     var hex = function(i){ return ((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]).toString(16).toUpperCase().padStart(6, '0'); };
     var isBlade = function(i){ return src[i + 3] === 255 && BIG_SWORD_BLADE.indexOf(hex(i)) >= 0; };
     var isGuard = function(i){ return src[i + 3] === 255 && BIG_SWORD_GUARD.indexOf(hex(i)) >= 0; };
-    // traînée du coup : bleu pâle (AFBFFF), en général semi-transparent
-    var isTrail = function(i){ return src[i + 3] > 0 && src[i + 2] >= 230 && src[i] < 0xE0 && src[i + 2] > src[i] + 30; };
+    // traînée du coup : bleu pâle (AFBFFF, B6C5FF), ou violette (AB47BC, attaque spéciale en l'air), semi-transparente
+    var isTrail = function(i){
+        if(src[i + 3] === 0){ return false; }
+        if(src[i + 2] >= 230 && src[i] < 0xE0 && src[i + 2] > src[i] + 30){ return true; }
+        if(src[i + 3] === 255){ return false; }
+        // le canvas arrondit un peu les couleurs semi-transparentes : comparaison avec tolérance
+        return BIG_SWORD_TRAIL_EXTRA.some(function(h){
+            var v = parseInt(h, 16);
+            return Math.abs(src[i] - (v >> 16)) <= 6 && Math.abs(src[i + 1] - ((v >> 8) & 255)) <= 6 && Math.abs(src[i + 2] - (v & 255)) <= 6;
+        });
+    };
 
     // Agrandit la traînée d'une frame autour de la garde (gx, gy), du même facteur que la lame :
     // l'ancienne traînée (pixels transparents) est effacée, la nouvelle est fondue par-dessus le personnage.
