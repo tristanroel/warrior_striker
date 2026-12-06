@@ -38,6 +38,12 @@ var touchesGuard;
 var touchesAttack;
 var hitSparkEmitter;   // étincelles à l'impact des attaques
 var hitStopTimer = null;
+// DASH : même côté 2 fois (→ → ou ← ←), au sol
+var DASH_STATE = 40;        // valeur de counterMovePlayer pendant le dash
+var DASH_MOVE_MS = 220;     // durée de la course (frames 102 puis 137)
+var DASH_TOTAL_MS = 280;    // + rétablissement (frame 92)
+var DASH_SPEED = 3;         // × la vitesse de marche
+var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
 
 
 // MANETTE
@@ -800,6 +806,7 @@ function create(){
     //   Ultra Slash    : côté, bas, autre côté, attaque  3 barres (en l'air : 2 barres)
     //   Shield Tackle  : bas, côté, garde                2 barres
     //   Spinning Slash : attaque + garde, ou garde + attaque, en moins de 100 ms   2 barres
+    //   Dash           : même côté 2 fois en moins de 250 ms (au sol)              gratuit
     // Clavier : Q gauche, D droite, S bas, Z haut, J attaque, I garde
     // Manette : croix ou stick gauche, X/Carré attaque, Y/Triangle garde, A/Croix saut, B/Rond potion
     // ===============================================================================================
@@ -814,6 +821,7 @@ function create(){
         { name: 'shield',   steps: ['DOWN', 'SIDE', 'GUARD'],                maxDelay: 700 },
         { name: 'spinning', steps: ['ATTACK', 'GUARD'],                      maxDelay: 100 },
         { name: 'spinning', steps: ['GUARD', 'ATTACK'],                      maxDelay: 100 },
+        { name: 'dash',     steps: ['SIDE', 'SAME_SIDE'],                    maxDelay: 250 },
     ];
 
     var isSide = function(action){ return action === 'LEFT' || action === 'RIGHT'; };
@@ -837,6 +845,9 @@ function create(){
                 }
                 if(!isSide(action) || action === previousSide){ return false; }
             }
+            else if(step === 'SAME_SIDE'){                         // le même côté que l'appui précédent
+                if(!isSide(action) || k === 0 || action !== entries[k - 1].action){ return false; }
+            }
             else if(step !== action){ return false; }
 
             if(k > 0 && entries[k].time - entries[k - 1].time > move.maxDelay){ return false; }
@@ -851,6 +862,7 @@ function create(){
         for(var m = 0; m < SPECIAL_MOVES.length; m++){
             if(matchesEnd(SPECIAL_MOVES[m])){
                 pendingSpecial = SPECIAL_MOVES[m].name;
+                if(pendingSpecial === 'dash'){ pendingSpecial = (action === 'LEFT') ? 'dashLeft' : 'dashRight'; }
                 inputHistory = [];                                  // une manip ne sert qu'une fois
                 return;
             }
@@ -860,6 +872,13 @@ function create(){
     // Lance l'attaque spéciale si les conditions sont remplies. Renvoie true si elle part.
     var triggerSpecial = function(name){
         var special = player.data.list.special;
+        if(name === 'dashLeft' || name === 'dashRight'){            // dash : gratuit, au sol, joueur libre
+            if(playerInGround === true && counterMovePlayer === 0){
+                startDash(name === 'dashLeft' ? -1 : 1);
+                return true;
+            }
+            return false;
+        }
         if(playerInGround === true){
             if(name === 'tornado' && canShoryu === true && special >= 1){
                 counterMovePlayer = 32;
@@ -957,10 +976,13 @@ function create(){
         var action = null;
         var sx = padStickX();
         var sy = padStickY();
-        if(Math.max(Math.abs(sx), Math.abs(sy)) >= 0.5){
+        var magnitude = Math.max(Math.abs(sx), Math.abs(sy));
+        if(magnitude >= 0.5){
             if(Math.abs(sx) >= Math.abs(sy)){ action = sx < 0 ? 'LEFT' : 'RIGHT'; }
             else { action = sy < 0 ? 'UP' : 'DOWN'; }
-        }
+        }else if(magnitude >= 0.3){
+            action = lastStickAction;       // marge : un stick qui tremble autour de 0.5 ne compte pas
+        }                                   // comme deux appuis (sinon dash involontaire)
         if(action !== null && action !== lastStickAction){ pushInput(action); }
         lastStickAction = action;
     };
@@ -1054,6 +1076,11 @@ function create(){
         key: 'shieldAttack',
         frames: this.anims.generateFrameNumbers('hero',{frames: [70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 80, 81, 70, 70, 70, 70, 70]}),
         frameRate: 25,
+    });
+    this.anims.create({                                         // dash : élan, course penchée, rétablissement
+        key: 'dash',
+        frames: this.anims.generateFrameNumbers('hero',{frames: [102, 137, 137, 137, 92]}),
+        frameRate: 18,
     });
     this.anims.create({
         key: 'specialAirSlash',
@@ -1834,7 +1861,11 @@ function update(time, delta){
                 }
             }
 
-        if(dirJustDown('UP') || gamepadJump === true){                                               //jump 
+        if(counterMovePlayer === DASH_STATE){                                                               //dash
+            updateDash();                                       // après le bloc ci-dessus, qui remet la vitesse à 0
+        }
+
+        if(dirJustDown('UP') || gamepadJump === true){                                              //jump 
             if(counterMovePlayer === 0){
                 jumpAction();
             }
@@ -2070,7 +2101,35 @@ function heroRight(){
     }
 }
 
-function jumpAction(){                                                                                      // Jump
+// DASH : course rapide de DASH_MOVE_MS, puis rétablissement, avec des images rémanentes derrière le joueur
+function startDash(dir){
+    counterMovePlayer = DASH_STATE;
+    dashDir = dir;
+    dashStartTime = nowTime;
+    dashLastGhost = 0;
+    player.flipX = dir < 0;
+    player.anims.play('dash', true);
+}
+
+function updateDash(){
+    var elapsed = nowTime - dashStartTime;
+    if(elapsed < DASH_MOVE_MS){
+        player.setVelocityX(dashDir * playerVelocityX * DASH_SPEED);
+        if(nowTime - dashLastGhost >= 45){                                  // image rémanente
+            dashLastGhost = nowTime;
+            var ghost = currentScene.add.sprite(player.x, player.y, player.texture.key, player.frame.name)
+                .setScale(player.scaleX, player.scaleY).setFlipX(player.flipX).setDepth(player.depth)
+                .setTintFill(0x9FD8FF).setAlpha(0.4);
+            currentScene.tweens.add({ targets: ghost, alpha: 0, duration: 200, onComplete: function(){ ghost.destroy(); } });
+        }
+    }else if(elapsed < DASH_TOTAL_MS){
+        player.setVelocityX(0);                                             // rétablissement (frame 92)
+    }else{
+        counterMovePlayer = 0;                                              // fin du dash
+    }
+}
+
+function jumpAction(){                                                                                     // Jump
     if(playerInGround === true){ 
         player.anims.play('jump', true);
         gamepadJump = false
