@@ -1052,7 +1052,11 @@ function create(){
     this.input.keyboard.on('keydown', function(event){
         inputDevice = 'keyboard';                                   // les aides affichent les touches du clavier
         if(event.repeat){ return; }                                 // touche maintenue : la répétition auto ne compte pas
-        if(event.keyCode === PAUSE_KEY){ openPause(); return; }
+        if(event.keyCode === PAUSE_KEY){
+            if(endScreen === 'flagSelect'){ handleMenuInput('GUARD'); return; }     // choix du pays : Échap = retour au nom
+            openPause();
+            return;
+        }
         var action = keyActionFor(event.keyCode);
         if(action === 'POTION'){ drinkPotion(); return; }
         if(action !== undefined){ pushInput(action); }
@@ -1081,7 +1085,10 @@ function create(){
             if(startGame){ startGameEvent(); }                                        // tableau des scores / écran titre
             else { gamepadAttack = true; }
         }
-        if(index === PAD.B){ drinkPotion(); }                                         // potion
+        if(index === PAD.B){
+            if(endScreen === 'flagSelect'){ handleMenuInput('GUARD'); return; }      // choix du pays : B = retour au nom
+            drinkPotion();                                                            // potion
+        }
 
         var action = PAD_ACTIONS[index];
         if(action !== undefined){ pushInput(action); }
@@ -1706,7 +1713,7 @@ function update(time, delta){
     }else{
 
         if(startGame === true){
-            controlHelp.setVisible(true)
+            controlHelp.setVisible(!scoreView)                          // le tableau des scores a un fond translucide
             controlHelp.anims.play('HomeAnim', true)
             if(!scoreView){                                             // écran titre : au bout de 10 s, le tableau revient
                 if(titleShownAt === null){ titleShownAt = time; }
@@ -4495,7 +4502,8 @@ var boardPhaseStart = null, boardEndReachedAt = null;
 
 function createScoreBoardUI(scene){
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
-    scoreBoardBg = scene.add.rectangle(750, 440, 751.5, 477, PALETTE.slate).setScrollFactor(0,0).setDepth(5);
+    // fond : avant-dernière frame de controlHelp.png (comme le menu des options)
+    scoreBoardBg = scene.add.image(750, 440, 'controlHelp', CONTROL_HELP_PAUSE_FRAME).setScale(1.5).setScrollFactor(0,0).setDepth(5);
     scoreBoardTitle = scene.add.text(750, 260, '', style('40px', css(PALETTE.gold))).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     scoreBoardRows = [];
     var poolSize = Math.ceil((BOARD_BOTTOM - BOARD_TOP) / BOARD_ROW_H) + 2;
@@ -4622,7 +4630,10 @@ function createEndScreenUI(scene){
 function hintAttack(){ return inputDevice === 'gamepad' ? 'X' : keyName(keyBindings.ATTACK[0]); }
 function hintGuard(){ return inputDevice === 'gamepad' ? 'Y' : keyName(keyBindings.GUARD[0]); }
 function nameHint(){ return 'UP/DOWN : LETTER\n' + hintAttack() + ' : OK\n' + hintGuard() + ' : DELETE\n_ + ' + hintAttack() + ' : END'; }
-function flagHint(){ return 'LEFT/RIGHT : COUNTRY\n' + hintAttack() + ' : OK\n' + hintGuard() + ' : BACK'; }
+function flagHint(){
+    var back = inputDevice === 'gamepad' ? 'Y / B' : hintGuard() + ' / ESC';
+    return 'LEFT/RIGHT : COUNTRY\n' + hintAttack() + ' : OK\n' + back + ' : BACK TO NAME';
+}
 
 // DÉCOMPTE DE FIN (façon arcade) : les pièces passent une à une dans le score, avec le son des pièces.
 // Un appui sur attaque termine le décompte d'un coup.
