@@ -855,27 +855,34 @@ function create(){
         startGameEvent()
     });
 
-    // DEBUG (test) : touche 9 -> téléporte le joueur juste avant l'entrée de l'arène du boss.
-    // Le boss apparaît sur le spawner ItemOne de la tuile (577, 26), seulement si resetBlockCounter >= 5.
-    // On met le compteur à 4 : le bloc reset de l'entrée (tuile 563, 24) le fait passer à 5,
-    // comme dans une partie normale, puis le boss apparaît quand on avance dans l'arène.
-    var teleportToBoss = function(){
+    // DEBUG (test) : téléportations. resetBlockCounter et goldenMarksPassed prennent la valeur qu'ils ont
+    // à cet endroit dans une partie normale, pour que la suite du niveau se déroule de la même façon.
+    var teleportPlayer = function(x, y, resetCount, goldenMarks, label){
         if(theBossIsHere || GameOver){ return; }           // évite de détruire le boss déjà présent
         while(startGame){ startGameEvent(); }               // tableau des scores / écran titre : lance la partie
         hittableObject.clear(true, true);                   // comme en passant un bloc reset
-        resetBlockCounter = 4;
-        goldenMarksPassed = 3;                              // pas d'ennemis dorés en file d'attente
+        resetBlockCounter = resetCount;
+        goldenMarksPassed = goldenMarks;                    // pas d'ennemis dorés en file d'attente
         goldenQueued = 0;
         runInvalid = true;                                  // course non valable pour le TIME ATTACK
         chronoText.setColor(css(PALETTE.red));
-        player.setPosition(40100, 1790);
+        player.setPosition(x, y);
         player.setVelocity(0, 0);
         spawnDetector.body.position.x = player.x - 390;
         spawnDetector.body.position.y = player.y - 240;
-        console.log('DEBUG : téléportation devant le boss');
+        console.log('DEBUG : téléportation ' + label);
     };
+    // Touche 9 : juste avant l'entrée de l'arène du boss. Le boss apparaît sur le spawner ItemOne de la
+    // tuile (577, 26), seulement si resetBlockCounter >= 5. On met le compteur à 4 : le bloc reset de
+    // l'entrée (tuile 563, 24) le fait passer à 5, puis le boss apparaît quand on avance dans l'arène.
+    var teleportToBoss = function(){ teleportPlayer(40100, 1790, 4, 3, 'devant le boss'); };
+    // Touche 8 : dans le château, juste après l'entrée (sol à y = 1800). Dans une partie normale, on y
+    // arrive après 2 blocs reset (x 10960 et 18232) et 2 quarts du parcours.
+    var teleportToCastle = function(){ teleportPlayer(22600, 1700, 2, 2, 'dans le château'); };
     this.input.keyboard.on('keydown-NINE', teleportToBoss);
     this.input.keyboard.on('keydown-NUMPAD_NINE', teleportToBoss);
+    this.input.keyboard.on('keydown-EIGHT', teleportToCastle);
+    this.input.keyboard.on('keydown-NUMPAD_EIGHT', teleportToCastle);
     // touche 0 : épée massive (activer / désactiver)
     this.input.keyboard.on('keydown-ZERO', toggleBigSword);
     this.input.keyboard.on('keydown-NUMPAD_ZERO', toggleBigSword);
