@@ -250,6 +250,7 @@ function preload(){
     this.load.spritesheet('hero', 'assets/Sprites/hero.png',{frameWidth: 170, frameHeight: 170});
     this.load.spritesheet('heroBigIdle', 'assets/Sprites/heroBigIdle.png',{frameWidth: 170, frameHeight: 170});   // pose à l'arrêt avec l'épée massive
     this.load.image('bigSwordPlanted', 'assets/Sprites/bigSwordPlanted.png');   // épée massive plantée au début du niveau
+    this.load.image('swordPlanted', 'assets/Sprites/swordPlanted.png');         // épée normale plantée (laissée à la place)
 
     this.load.spritesheet('enemy', 'assets/Sprites/enemy.png',{frameWidth: 200, frameHeight: 200});
     this.load.spritesheet('theEnemyBoss', 'assets/Sprites/boss1.png',{frameWidth: 288, frameHeight: 288});
@@ -363,7 +364,7 @@ function create(){
     const newPlatform     = createLevelLayer('Ground',           true,  true);
     CrossPlatform         = createLevelLayer('CrossGround',      true,  true);
     createLevelLayer('Decors', false, true).setDepth(1);
-    addPlantedSword(this, newPlatform);  // épée massive plantée dans le sol, au début du niveau
+    plantedSword = addPlantedSword(this, newPlatform);  // épée massive plantée dans le sol, au début du niveau
 
     this.sys.animatedTiles.init(map);
 
@@ -1629,6 +1630,7 @@ function update(time, delta){
     gameOverText.setText(' '+ Score + ' ');                                                           // maj score
     personalBestText.setText('YOUR BEST : '+ personalBest);                                          // maj score
     comboText.setText('COMBO X '+ comboValue);                                                       // maj combo
+    checkPlantedSword(this);                                                                          // échange d'épée
     this.physics.moveToObject(spawnDetector, player, 700, 40);                                           // spawnDetector position
 
     if(comboValue >= messageFunTextList.length){
@@ -3178,6 +3180,8 @@ function buildBigSwordTexture(scene){
 // terrain, derrière le joueur et derrière les herbes du calque 'Decors' (profondeur 1).
 var PLANTED_SWORD_X = 950;
 var PLANTED_SWORD_SINK = 8;
+var plantedSword = null;
+var playerOnPlantedSword = false;
 function addPlantedSword(scene, groundLayer){
     var tx = groundLayer.worldToTileX(PLANTED_SWORD_X);
     var groundY = null;
@@ -3186,7 +3190,25 @@ function addPlantedSword(scene, groundLayer){
         if(tile && tile.collides){ groundY = groundLayer.tileToWorldY(ty); break; }
     }
     if(groundY === null){ return null; }
+    playerOnPlantedSword = false;
     return scene.add.image(PLANTED_SWORD_X, groundY + PLANTED_SWORD_SINK, 'bigSwordPlanted').setOrigin(0.5, 1).setScale(2);
+}
+
+// Quand le joueur passe sur l'épée plantée, il échange son épée avec elle : il prend celle du sol et plante
+// la sienne à la place. L'échange se fait à l'entrée seulement : il faut ressortir pour échanger à nouveau.
+function checkPlantedSword(scene){
+    if(!plantedSword || !player || !player.active){ return; }
+    if(startGame === true || playerIsDead()){ return; }
+    var over = Phaser.Geom.Intersects.RectangleToRectangle(player.body.getBounds({}), plantedSword.getBounds());
+    if(over && !playerOnPlantedSword){
+        var takesBig = plantedSword.texture.key === 'bigSwordPlanted';
+        setBigSword(takesBig);
+        plantedSword.setTexture(takesBig ? 'swordPlanted' : 'bigSwordPlanted');
+        swordImpact.play();
+        scene.tweens.add({ targets: plantedSword, scaleY: { from: 2.3, to: 2 }, duration: 220, ease: 'Back.easeOut' });
+        scene.tweens.add({ targets: player, alpha: { from: 0.4, to: 1 }, duration: 200 });
+    }
+    playerOnPlantedSword = over;
 }
 
 // Les animations du joueur utilisent 'hero' : avec l'épée massive, il reprend la même frame dans 'heroBig'
@@ -3370,13 +3392,20 @@ function recolorPurpleTrail(scene){
     scene.textures.get('hero').customData.purpleTrailRecolored = true;
 }
 
+// Touche 0 (debug) : bascule l'épée massive ; la course n'est alors plus valable pour le TIME ATTACK
 function toggleBigSword(){
-    bigSword = !bigSword;
+    setBigSword(!bigSword);
+    if(bigSword){
+        runInvalid = true;
+        chronoText.setColor(css(PALETTE.red));
+    }
+}
+
+function setBigSword(on){
+    bigSword = on;
     if(bigSword){
         colideATK.setSize(BIG_SWORD_HITBOX.w, BIG_SWORD_HITBOX.h);
         colideATK.body.setSize(BIG_SWORD_HITBOX.w, BIG_SWORD_HITBOX.h);
-        runInvalid = true;                                  // course non valable pour le TIME ATTACK
-        chronoText.setColor(css(PALETTE.red));
     }else{
         colideATK.setSize(100, 100);
         colideATK.body.setSize(100, 100);
