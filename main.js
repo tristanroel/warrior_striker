@@ -103,6 +103,13 @@ var scoreText;
 var Money = 0;                     // pièces ramassées : l'argent du marchand (séparé du score)
 var MERCHANT_PRICE = 1000;         // prix de la potion, dessiné dans la bulle du marchand (frame 16)
 var moneyText, moneyIcon;
+var comboPointsText;               // points que rapportera le combo en cours, à côté du compteur
+var tallyIcon, tallyText;          // décompte des pièces sur l'écran de fin
+var tallyNextAt, tallyStep;
+var FLAG_COUNT = 38;               // Flags.png : drapeaux de 15 x 11 px (frames 0 à 37)
+var flagIndex = 1;                 // drapeau choisi (1 = France par défaut, puis le dernier choisi)
+var nameFlag;                      // drapeau affiché pendant le choix du pays
+var scoreBoardFlags;
 var gameOverText;
 var funText;
 var messageFunText = '';
@@ -176,6 +183,7 @@ function preload(){
     this.load.tilemapTiledJSON('tiles', 'assets/levelOne/forest.json')
 
     this.load.spritesheet('controlHelp','assets/Sprites/controlHelp.png', {frameWidth : 501, frameHeight : 318});
+    this.load.spritesheet('flags','assets/Sprites/Flags.png', {frameWidth : 15, frameHeight : 11});
     this.load.spritesheet('seal','assets/Sprites/fx.png', {frameWidth : 170, frameHeight : 170});
 
     this.load.spritesheet('hero', 'assets/Sprites/hero.png',{frameWidth: 170, frameHeight: 170});
@@ -391,6 +399,7 @@ function create(){
     gameOverText.setDepth(-2);
     text.setDepth(2);
     funText.setDepth(2);
+    comboPointsText = this.add.text(850,295,'',{ fontFamily : 'PixelFont', color: '#FDCA7F'}).setScrollFactor(0,0).setDepth(2);
     scoreText.setDepth(2);
     personalBestText.setDepth(2);
     comboText.setDepth(2);
@@ -1424,6 +1433,7 @@ function update(time, delta){
             var comboAlpha = Phaser.Math.Clamp(comboRemaining / 600, 0.3, 1);
             comboText.setAlpha(comboAlpha);
             funText.setAlpha(comboAlpha);
+            comboPointsText.setAlpha(comboAlpha);
         }
     }
 
@@ -1453,10 +1463,15 @@ function update(time, delta){
     if(comboValue <= 0){
         comboText.setVisible(false);
         funText.setVisible(false);
+        comboPointsText.setVisible(false);
     }
     if(comboValue >= 1){
         comboText.setVisible(true);
         funText.setVisible(true);
+        var pendingPoints = comboPoints(comboValue);                                 // points du combo en cours
+        comboPointsText.setText(pendingPoints > 0 ? '+' + pendingPoints : '');
+        comboPointsText.setX(comboText.x + comboText.width + 12);                   // juste à droite du compteur
+        comboPointsText.setVisible(true);
     }
     if(comboValue <= 14){                                                                             //RAGEMODE
         rageMode = false;
@@ -1732,18 +1747,21 @@ function update(time, delta){
                 controlHelp.alpha = 1;
 
                 if(endScreen === null){
-                    if(Score > personalBest){
-                        localStorage.setItem('score', Score)
-                    }
-                    openEndScreen();
+                    startTally(time);                                         // les pièces s'ajoutent au score
                 }
-                if(endScreen === 'nameEntry' || (endScreen === 'waitRestart' && nameSlots.length > 0)){
+                if(endScreen === 'tally'){
+                    updateTally(time);                                        // puis openEndScreen()
+                }
+                if(endScreen === 'nameEntry' || endScreen === 'flagSelect' || (endScreen === 'waitRestart' && nameSlots.length > 0)){
                     controlHelp.setFrame(gameIsFinish ? 20 : 14);           // 14 : NEW RECORD + cases du nom
                 }else{
                     controlHelp.setFrame(gameIsFinish ? 20 : 15);
                 }
                 if(endScreen === 'nameEntry'){
                     updateNameEntry(time);                                    // case en cours qui clignote
+                }
+                if(endScreen === 'flagSelect'){
+                    nameFlag.setAlpha(Math.floor(time / 250) % 2 === 0 ? 1 : 0.5);   // drapeau qui clignote
                 }
             }
         }
@@ -3224,7 +3242,7 @@ function startGameEvent(){
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// TABLEAU DES SCORES (localStorage 'leaderboard' : [{name, score}], du meilleur au moins bon)
+// TABLEAU DES SCORES (localStorage 'leaderboard' : [{name, score, flag}], du meilleur au moins bon)
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 function loadLeaderboard(){
     try{
@@ -3242,9 +3260,9 @@ function qualifiesForLeaderboard(score){
     return board.length < LEADERBOARD_SIZE || score > board[board.length - 1].score;
 }
 
-function addToLeaderboard(name, score){
+function addToLeaderboard(name, score, flag){
     var board = loadLeaderboard();
-    var entry = { name: name, score: score };
+    var entry = { name: name, score: score, flag: flag };
     board.push(entry);
     board.sort(function(a, b){ return b.score - a.score; });   // à égalité, l'ancien score reste devant
     board = board.slice(0, LEADERBOARD_SIZE);
@@ -3258,19 +3276,24 @@ function createScoreBoardUI(scene){
     scoreBoardBg = scene.add.rectangle(750, 440, 751.5, 477, 0x3D3D3D).setScrollFactor(0,0).setDepth(5);
     scoreBoardTitle = scene.add.text(750, 260, 'HIGH SCORES', style('40px', '#FDCA7F')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     scoreBoardRows = [];
+    scoreBoardFlags = [];
     for(var i = 0; i < LEADERBOARD_SIZE; i++){
         var e = board[i];
         var color = (i === lastAddedRank) ? '#FDCA7F' : '#ffffff';     // le score qui vient d'être ajouté
         var y = 340 + i * 45;
-        scoreBoardRows.push(scene.add.text(520, y, (i + 1) + '. ' + (e ? e.name : '----------'), style('28px', color)).setScrollFactor(0,0).setDepth(5));
+        scoreBoardRows.push(scene.add.text(520, y, (i + 1) + '.', style('28px', color)).setScrollFactor(0,0).setDepth(5));
+        scoreBoardRows.push(scene.add.text(600, y, e ? e.name : '----------', style('28px', color)).setScrollFactor(0,0).setDepth(5));
         scoreBoardRows.push(scene.add.text(980, y, e ? String(e.score) : '0', style('28px', color)).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5));
+        if(e && typeof e.flag === 'number' && e.flag >= 0 && e.flag < FLAG_COUNT){   // drapeau du pays (anciens scores : aucun)
+            scoreBoardFlags.push(scene.add.sprite(575, y + 14, 'flags', e.flag).setScale(2).setScrollFactor(0,0).setDepth(5));
+        }
     }
     scoreBoardHint = scene.add.text(750, 600, 'PRESS J / X', style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     setScoreBoardVisible(scoreView);
 }
 
 function setScoreBoardVisible(visible){
-    [scoreBoardBg, scoreBoardTitle, scoreBoardHint].concat(scoreBoardRows).forEach(function(obj){ obj.setVisible(visible); });
+    [scoreBoardBg, scoreBoardTitle, scoreBoardHint].concat(scoreBoardRows, scoreBoardFlags).forEach(function(obj){ obj.setVisible(visible); });
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -3289,8 +3312,53 @@ function createEndScreenUI(scene){
     }
     nameTitleText = scene.add.text(750, 445, 'ENTER YOUR NAME', { fontFamily: 'PixelFont', fontSize: '24px', color: '#3d3d3d' })
         .setOrigin(0.5).setScrollFactor(0,0).setDepth(4).setVisible(false);
-    nameHintText = scene.add.text(944, 462, 'Z/S : LETTER\nJ : OK\nI : DELETE\n_ + J : END', { fontFamily: 'PixelFont', fontSize: '12px', color: '#ffffff' })
+    nameHintText = scene.add.text(944, 462, NAME_HINT, { fontFamily: 'PixelFont', fontSize: '12px', color: '#ffffff' })
         .setScrollFactor(0,0).setDepth(4).setVisible(false);
+
+    // choix du pays : drapeau à droite des cases
+    var savedFlag = parseInt(localStorage.getItem('flag'), 10);
+    if(savedFlag >= 0 && savedFlag < FLAG_COUNT){ flagIndex = savedFlag; }
+    nameFlag = scene.add.sprite(968, 482.75, 'flags', flagIndex).setScale(2.5).setScrollFactor(0,0).setDepth(4).setVisible(false);
+
+    // décompte des pièces : sous « SCORE: »
+    tallyIcon = scene.add.sprite(578, 598, 'hero', 209).setScale(3).setScrollFactor(0,0).setDepth(4).setVisible(false);
+    tallyText = scene.add.text(596, 582, '', { fontFamily: 'PixelFont', fontSize: '32px', color: '#ffffff' })
+        .setScrollFactor(0,0).setDepth(4).setVisible(false);
+}
+
+var NAME_HINT = 'Z/S : LETTER\nJ : OK\nI : DELETE\n_ + J : END';
+var FLAG_HINT = 'Q/D : COUNTRY\nJ : OK\nI : BACK';
+
+// DÉCOMPTE DE FIN (façon arcade) : les pièces passent une à une dans le score, avec le son des pièces.
+// Un appui sur attaque termine le décompte d'un coup.
+function startTally(time){
+    endScreen = 'tally';
+    tallyStep = Math.max(1, Math.ceil(Money / 60));     // 60 étapes au plus (environ 2,4 s)
+    tallyNextAt = time + 700;                           // petite pause avant que ça commence
+    tallyText.setText(': ' + Money);
+    tallyIcon.setVisible(true);
+    tallyText.setVisible(true);
+}
+
+function updateTally(time){
+    if(time < tallyNextAt){ return; }
+    if(Money <= 0){ finishTally(); return; }
+    var n = Math.min(tallyStep, Money);
+    Money -= n;
+    Score += n;
+    tallyText.setText(': ' + Money);
+    coinImpact.play();
+    tallyNextAt = time + 40;
+}
+
+function finishTally(){
+    Score += Money;                                     // si le décompte a été passé
+    Money = 0;
+    tallyText.setText(': 0');
+    if(Score > personalBest){
+        localStorage.setItem('score', Score)
+    }
+    openEndScreen();
 }
 
 function openEndScreen(){
@@ -3324,17 +3392,30 @@ function updateNameEntry(time){
     }
 }
 
+// Nom terminé -> choix du pays (gauche / droite)
+function startFlagSelect(){
+    endScreen = 'flagSelect';
+    nameLetterTexts.forEach(function(t, i){ t.setText(nameSlots[i] || '').setAlpha(1); });
+    nameFlag.setFrame(flagIndex).setVisible(true);
+    nameHintText.setText(FLAG_HINT).setY(505);
+}
+
 function finishNameEntry(){
     var name = nameSlots.join('');
     localStorage.setItem('name', name);
-    addToLeaderboard(name, Number(Score));
-    nameLetterTexts.forEach(function(t, i){ t.setText(nameSlots[i] || '').setAlpha(1); });
+    localStorage.setItem('flag', flagIndex);
+    addToLeaderboard(name, Number(Score), flagIndex);
+    nameFlag.setAlpha(1);
     nameHintText.setText('J : REPLAY');
     endScreen = 'waitRestart';
 }
 
 // Appelée par pushInput (clavier et manette). Renvoie true si l'action a servi à l'écran de fin.
 function handleMenuInput(action){
+    if(endScreen === 'tally'){
+        if(action === 'ATTACK'){ finishTally(); }      // passe le décompte
+        return true;
+    }
     if(endScreen === 'nameEntry'){
         var n = NAME_LETTERS.length;
         if(action === 'UP'){ nameLetterIndex = (nameLetterIndex + 1) % n; }
@@ -3344,13 +3425,27 @@ function handleMenuInput(action){
         }
         else if(action === 'ATTACK'){
             var c = NAME_LETTERS[nameLetterIndex];
-            if(c === ' '){
-                if(nameSlots.length > 0){ finishNameEntry(); }
+            if(nameSlots.length >= NAME_MAX_LENGTH){ startFlagSelect(); }      // retour du choix du pays, nom plein
+            else if(c === ' '){
+                if(nameSlots.length > 0){ startFlagSelect(); }
             }else{
                 nameSlots.push(c);                      // la lettre reste proposée pour la case suivante
-                if(nameSlots.length >= NAME_MAX_LENGTH){ finishNameEntry(); }
+                if(nameSlots.length >= NAME_MAX_LENGTH){ startFlagSelect(); }
             }
         }
+        return true;
+    }
+    if(endScreen === 'flagSelect'){
+        if(action === 'RIGHT' || action === 'UP'){ flagIndex = (flagIndex + 1) % FLAG_COUNT; }
+        else if(action === 'LEFT' || action === 'DOWN'){ flagIndex = (flagIndex - 1 + FLAG_COUNT) % FLAG_COUNT; }
+        else if(action === 'GUARD'){                    // retour à la saisie du nom
+            endScreen = 'nameEntry';
+            nameFlag.setVisible(false);
+            nameHintText.setText(NAME_HINT).setY(462);
+            return true;
+        }
+        else if(action === 'ATTACK'){ finishNameEntry(); return true; }
+        nameFlag.setFrame(flagIndex);
         return true;
     }
     if(endScreen === 'waitRestart'){
