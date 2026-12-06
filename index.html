@@ -25,31 +25,27 @@
     #touch-ui {position: fixed; inset: 0; pointer-events: none; display: none; z-index: 10;}
     #touch-ui.shown {display: block;}
     #touch-ui > * {pointer-events: auto; touch-action: none;}
+    /* D-pad en croix (SVG) */
     .dpad {position: absolute; left: calc(3vw + env(safe-area-inset-left)); bottom: 5vh; width: 40vh; height: 40vh;}
-    .dpad-ring {position: absolute; inset: 0; border-radius: 50%; background: rgba(53,53,53,0.45); border: 0.6vh solid rgba(254,231,97,0.55);}
-    .dpad-knob {position: absolute; left: 32%; top: 32%; width: 36%; height: 36%; border-radius: 50%;
-                background: rgba(254,231,97,0.45); transition: transform 40ms linear;}
-    .dpad-l {position: absolute; color: rgba(255,255,255,0.85); font-size: 5vh; line-height: 1; width: 8vh; text-align: center;}
-    .dpad-l.on {color: #FEE761;}
-    .dpad-up {left: 50%; top: 4%; transform: translateX(-50%);}
-    .dpad-down {left: 50%; bottom: 4%; transform: translateX(-50%);}
-    .dpad-left {left: 2%; top: 50%; transform: translateY(-50%);}
-    .dpad-right {right: 2%; top: 50%; transform: translateY(-50%);}
+    .dpad svg {display: block; overflow: visible;}
+    .dpad-cross {fill: rgba(53,53,53,0.45); stroke: rgba(254,231,97,0.55); stroke-width: 0.5; stroke-linejoin: round;}
+    .dpad-arm rect {fill: transparent;}
+    .dpad-arm.on rect {fill: rgba(254,231,97,0.45);}
+    .dpad-arm polygon {fill: rgba(255,255,255,0.85);}
+    .dpad-arm.on polygon {fill: #FFFFFF;}
+    /* boutons : nom de l'action seulement */
     .tb {position: absolute; border-radius: 50%; background: rgba(53,53,53,0.45); border: 0.6vh solid rgba(254,231,97,0.55);
-         display: flex; flex-direction: column; align-items: center; justify-content: center; color: rgba(255,255,255,0.9);}
+         display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.9);}
     .tb.on {background: rgba(254,231,97,0.45); color: #FFFFFF;}
-    .tb-key {font-size: 6vh; line-height: 1;}
-    .tb-word {font-size: 2.2vh; margin-top: 0.6vh;}
+    .tb-word {font-size: 3vh;}
     .tb-attack {right: calc(4vw + env(safe-area-inset-right)); bottom: 8vh; width: 22vh; height: 22vh;}
+    .tb-attack .tb-word {font-size: 3.6vh;}
     .tb-jump {right: calc(4vw + 25vh + env(safe-area-inset-right)); bottom: 3vh; width: 19vh; height: 19vh;}
-    .tb-jump .tb-key {font-size: 4vh;}
     .tb-guard {right: calc(4vw + 27vh + env(safe-area-inset-right)); bottom: 26vh; width: 15vh; height: 15vh;}
-    .tb-guard .tb-key {font-size: 4.5vh;}
+    .tb-guard .tb-word, .tb-potion .tb-word {font-size: 2.6vh;}
     .tb-potion {right: calc(4vw + 3vh + env(safe-area-inset-right)); bottom: 33vh; width: 15vh; height: 15vh;}
-    .tb-potion .tb-key {font-size: 4.5vh;}
-    .tb-options {right: calc(2vw + env(safe-area-inset-right)); top: 3vh; width: 11vh; height: 11vh;}
-    .tb-options .tb-key {font-size: 3.5vh;}
-    .tb-options .tb-word {font-size: 1.6vh;}
+    .tb-options {right: calc(2vw + env(safe-area-inset-right)); top: 3vh; width: 12vh; height: 12vh;}
+    .tb-options .tb-word {font-size: 1.8vh;}
 
     /* téléphone tenu verticalement : demander de le tourner */
     #rotate-hint {display: none;}

@@ -1,15 +1,16 @@
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // COMMANDES TACTILES (mobile, écran horizontal)
-// Croix directionnelle à gauche, boutons à droite. Chaque bouton envoie au jeu les mêmes événements clavier que la
-// touche configurée (keyBindings) : menus, combos, saisie du nom et options marchent comme au clavier.
-// Les boutons portent la lettre de la touche, comme sur les images d'aide.
+// D-pad en croix à gauche, boutons à droite (nom de l'action seulement). Chaque bouton envoie au jeu les mêmes
+// événements clavier que la touche configurée (keyBindings) : menus, combos, saisie du nom et options marchent
+// comme au clavier. Le saut a son bouton (comme le A de la manette) : le haut du D-pad ne fait pas sauter.
 // Affichées au premier toucher de l'écran ; masquées dès qu'on utilise un vrai clavier ou une manette.
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 (function(){
-    var TOUCH_DEADZONE = 0.22;          // centre de la croix sans direction (fraction du rayon)
+    var DPAD_DEADZONE = 0.2;            // centre du D-pad sans direction (fraction de la demi-largeur)
     var PAUSE_CODE = 27;                // Échap : menu des options
+    var DIRS = ['LEFT', 'RIGHT', 'UP', 'DOWN'];
 
-    var root, dpad, dpadKnob, dpadLabels = {}, buttons = [], visible = false;
+    var root, dpad, dpadArms = {}, buttons = [], visible = false;
     var dpadPointer = null, dpadDirs = {};
     var started = false;
 
@@ -27,14 +28,6 @@
         return (typeof keyBindings !== 'undefined' && keyBindings[action]) ? keyBindings[action][0] : null;
     }
 
-    function label(action){
-        var code = boundCode(action);
-        if(code === null || typeof keyName !== 'function'){ return ''; }
-        var name = keyName(code);
-        var arrows = { 'ARROW LEFT': '<', 'ARROW RIGHT': '>', 'ARROW UP': '^', 'ARROW DOWN': 'v' };
-        return arrows[name] || (name.length <= 3 ? name : name.slice(0, 3));
-    }
-
     function el(tag, cls, parent){
         var e = document.createElement(tag);
         if(cls){ e.className = cls; }
@@ -42,11 +35,11 @@
         return e;
     }
 
-    // --- croix directionnelle (8 directions : les diagonales servent aux combos) -------------------------------------
+    // --- D-pad (8 directions : appuyer entre deux branches donne la diagonale, utile aux combos) ---------------------
     // wanted : {LEFT: true, ...} ; dpadDirs garde le code envoyé pour chaque direction tenue (pour son keyup)
     function setDpadDirs(wanted){
         var held = {};
-        ['LEFT', 'RIGHT', 'UP', 'DOWN'].forEach(function(dir){
+        DIRS.forEach(function(dir){
             var have = dpadDirs[dir];
             if(have && !wanted[dir]){ sendKey('keyup', have); }
             else if(have){ held[dir] = have; }
@@ -58,20 +51,17 @@
                     held[dir] = code;
                 }
             }
-            dpadLabels[dir].classList.toggle('on', !!held[dir]);
+            dpadArms[dir].classList.toggle('on', !!held[dir]);
         });
         dpadDirs = held;
     }
 
     function dpadFromPoint(x, y){
         var r = dpad.getBoundingClientRect();
-        var cx = r.left + r.width / 2, cy = r.top + r.height / 2, radius = r.width / 2;
-        var dx = (x - cx) / radius, dy = (y - cy) / radius;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        var k = Math.min(1, dist) / (dist || 1);
-        dpadKnob.style.transform = 'translate(' + (dx * k * 35) + '%, ' + (dy * k * 35) + '%)';
+        var half = r.width / 2;
+        var dx = (x - (r.left + half)) / half, dy = (y - (r.top + r.height / 2)) / half;
         var next = {};
-        if(dist >= TOUCH_DEADZONE){
+        if(Math.max(Math.abs(dx), Math.abs(dy)) >= DPAD_DEADZONE){
             var a = Math.atan2(dy, dx) * 180 / Math.PI;        // 0 = droite, 90 = bas
             if(a > -67.5 && a < 67.5){ next.RIGHT = true; }
             if(a > 112.5 || a < -112.5){ next.LEFT = true; }
@@ -83,86 +73,22 @@
 
     function releaseDpad(){
         dpadPointer = null;
-        dpadKnob.style.transform = '';
         setDpadDirs({});
     }
 
-    // --- boutons ---------------------------------------------------------------------------------------------------
-    function makeButton(cls, action, word, code){
-        var b = el('div', 'tb ' + cls, root);
-        var key = el('span', 'tb-key', b);
-        el('span', 'tb-word', b).textContent = word;
-        var info = { el: b, key: key, action: action, fixed: code, pointer: null, down: null };
-        b.addEventListener('pointerdown', function(e){
-            e.preventDefault();
-            if(info.down !== null){ return; }
-            var c = info.fixed || boundCode(action);
-            if(c === null){ return; }
-            info.pointer = e.pointerId;
-            info.down = c;
-            try{ b.setPointerCapture(e.pointerId); }catch(err){}
-            b.classList.add('on');
-            sendKey('keydown', c);
-        });
-        var up = function(e){
-            if(info.down === null || (e && e.pointerId !== info.pointer)){ return; }
-            sendKey('keyup', info.down);
-            info.down = null;
-            info.pointer = null;
-            b.classList.remove('on');
-        };
-        b.addEventListener('pointerup', up);
-        b.addEventListener('pointercancel', up);
-        info.release = function(){ up(null); };
-        buttons.push(info);
-        return info;
-    }
-
-    // Saut : bouton à part (comme le bouton A de la manette), pas une touche du clavier
-    function makeJumpButton(){
-        var b = el('div', 'tb tb-jump', root);
-        el('span', 'tb-key', b).textContent = 'JUMP';
-        var pointer = null;
-        b.addEventListener('pointerdown', function(e){
-            e.preventDefault();
-            if(pointer !== null){ return; }
-            pointer = e.pointerId;
-            try{ b.setPointerCapture(e.pointerId); }catch(err){}
-            b.classList.add('on');
-            if(typeof touchJump === 'function'){ touchJump(); }
-        });
-        var up = function(e){
-            if(e && e.pointerId !== pointer){ return; }
-            pointer = null;
-            b.classList.remove('on');
-        };
-        b.addEventListener('pointerup', up);
-        b.addEventListener('pointercancel', up);
-        buttons.push({ el: b, key: null, fixed: true, release: function(){ up(null); } });
-    }
-
-    function releaseAll(){
-        if(dpad){ releaseDpad(); }
-        buttons.forEach(function(b){ b.release(); });
-    }
-
-    var lastLabels = '';
-    function refreshLabels(){
-        var text = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'ATTACK', 'GUARD', 'POTION'].map(label).join('|');
-        if(text === lastLabels){ return; }
-        lastLabels = text;
-        ['UP', 'DOWN', 'LEFT', 'RIGHT'].forEach(function(dir){ dpadLabels[dir].textContent = label(dir); });
-        buttons.forEach(function(b){ if(!b.fixed){ b.key.textContent = label(b.action); } });
-    }
-
-    function build(){
-        root = el('div', '', document.body);
-        root.id = 'touch-ui';
-
+    function buildDpad(){
         dpad = el('div', 'dpad', root);
-        el('div', 'dpad-ring', dpad);
-        dpadKnob = el('div', 'dpad-knob', dpad);
-        ['UP', 'DOWN', 'LEFT', 'RIGHT'].forEach(function(dir){ dpadLabels[dir] = el('span', 'dpad-l dpad-' + dir.toLowerCase(), dpad); });
+        // la croix dessinée en SVG (grille 30 x 30) : contour, une zone + une flèche par branche
+        var arm = function(dir, x, y, arrow){
+            return '<g class="dpad-arm" data-dir="' + dir + '"><rect x="' + x + '" y="' + y + '" width="10" height="10"/>'
+                 + '<polygon points="' + arrow + '"/></g>';
+        };
+        dpad.innerHTML = '<svg viewBox="-1 -1 32 32" width="100%" height="100%">'
+            + '<path class="dpad-cross" d="M10 0 H20 V10 H30 V20 H20 V30 H10 V20 H0 V10 H10 Z"/>'
+            + arm('UP', 10, 0, '15,2.5 19,7.5 11,7.5') + arm('DOWN', 10, 20, '15,27.5 11,22.5 19,22.5')
+            + arm('LEFT', 0, 10, '2.5,15 7.5,11 7.5,19') + arm('RIGHT', 20, 10, '27.5,15 22.5,11 22.5,19')
+            + '</svg>';
+        DIRS.forEach(function(dir){ dpadArms[dir] = dpad.querySelector('[data-dir="' + dir + '"]'); });
         dpad.addEventListener('pointerdown', function(e){
             e.preventDefault();
             if(dpadPointer !== null){ return; }
@@ -176,15 +102,58 @@
         var end = function(e){ if(e.pointerId === dpadPointer){ releaseDpad(); } };
         dpad.addEventListener('pointerup', end);
         dpad.addEventListener('pointercancel', end);
+    }
 
-        makeJumpButton();
-        makeButton('tb-attack', 'ATTACK', 'ATTACK');
-        makeButton('tb-guard', 'GUARD', 'GUARD');
-        makeButton('tb-potion', 'POTION', 'POTION');
-        var opt = makeButton('tb-options', null, 'OPTIONS', PAUSE_CODE);
-        opt.key.textContent = 'II';
+    // --- boutons : press(e) à l'appui, release() au relâchement ------------------------------------------------------
+    function makeButton(cls, word, press, release){
+        var b = el('div', 'tb ' + cls, root);
+        el('span', 'tb-word', b).textContent = word;
+        var pointer = null;
+        b.addEventListener('pointerdown', function(e){
+            e.preventDefault();
+            if(pointer !== null){ return; }
+            pointer = e.pointerId;
+            try{ b.setPointerCapture(e.pointerId); }catch(err){}
+            b.classList.add('on');
+            press();
+        });
+        var up = function(e){
+            if(pointer === null || (e && e.pointerId !== pointer)){ return; }
+            pointer = null;
+            b.classList.remove('on');
+            if(release){ release(); }
+        };
+        b.addEventListener('pointerup', up);
+        b.addEventListener('pointercancel', up);
+        buttons.push({ release: function(){ up(null); } });
+    }
 
-        refreshLabels();
+    // bouton qui tient une touche du clavier (celle de l'action, ou un code fixe)
+    function makeKeyButton(cls, word, action, fixedCode){
+        var down = null;
+        makeButton(cls, word, function(){
+            down = fixedCode || boundCode(action);
+            if(down !== null){ sendKey('keydown', down); }
+        }, function(){
+            if(down !== null){ sendKey('keyup', down); }
+            down = null;
+        });
+    }
+
+    function releaseAll(){
+        if(dpad){ releaseDpad(); }
+        buttons.forEach(function(b){ b.release(); });
+    }
+
+    function build(){
+        root = el('div', '', document.body);
+        root.id = 'touch-ui';
+        buildDpad();
+        makeButton('tb-jump', 'JUMP', function(){ if(typeof touchJump === 'function'){ touchJump(); } });   // = A manette
+        makeKeyButton('tb-attack', 'ATTACK', 'ATTACK');
+        makeKeyButton('tb-guard', 'GUARD', 'GUARD');
+        makeKeyButton('tb-potion', 'POTION', 'POTION');
+        makeKeyButton('tb-options', 'OPTIONS', null, PAUSE_CODE);
     }
 
     function show(on){
@@ -208,7 +177,7 @@
 
     function onFirstTouch(){
         if(!started){ build(); started = true; }
-        if(typeof inputDevice !== 'undefined'){ inputDevice = 'keyboard'; }   // aides : touches clavier = lettres des boutons
+        if(typeof inputDevice !== 'undefined'){ inputDevice = 'keyboard'; }
         show(true);
         goFullscreen();
     }
@@ -228,10 +197,7 @@
     document.addEventListener('touchmove', function(e){ if(visible){ e.preventDefault(); } }, { passive: false });
 
     function loop(){
-        if(visible){
-            if(typeof inputDevice !== 'undefined' && inputDevice === 'gamepad'){ show(false); }   // manette utilisée
-            else { refreshLabels(); }
-        }
+        if(visible && typeof inputDevice !== 'undefined' && inputDevice === 'gamepad'){ show(false); }   // manette utilisée
         requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
