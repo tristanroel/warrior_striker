@@ -2165,8 +2165,8 @@ function updateDash(){
 }
 
 // ATTAQUE EN DASH (J pendant le dash) : frames 71, 72, 73, 44, 45, 46, 47, 48, 49, 50
-// Un seul coup : préparation (71-73) et saut (44-45) en gardant l'élan du dash, puis grand coup
-// vertical (46-47), puis rétablissement sur place.
+// Préparation (71-73) et saut (44-45) en gardant l'élan du dash, puis grand coup vertical qui
+// touche 3 fois (46, 47, 48), puis rétablissement sur place.
 function dashAttack(){
     counterMovePlayer = DASH_ATTACK_STATE;
     attackinground = true;
@@ -2176,8 +2176,11 @@ function dashAttack(){
     setAnimListener(player, 'dashAttack', ()=>{
         if(player.anims.currentAnim.key !== 'dashAttack'){ return; }
         var index = player.anims.currentFrame.index;
-        if(index === 6){ player.data.list.Eject = 2; placeAttack(50); swordAir.play(); }   // coup vertical (46)
-        if(index === 8){ colideATK.setX(0); player.data.list.Eject = 0; }
+        // 3 coups d'affilée sur les frames de l'arc (46, 47, 48) ; seul le dernier repousse l'ennemi
+        if(index === 6){ player.data.list.Eject = 0; placeAttack(50); swordAir.play(); }   // 1er coup (46)
+        if(index === 7){ player.data.list.Eject = 0; placeAttack(50); }                    // 2e coup (47)
+        if(index === 8){ player.data.list.Eject = 2; placeAttack(50); }                    // 3e coup (48)
+        if(index === 9){ colideATK.setX(0); player.data.list.Eject = 0; }
     });
     // La fin (joueur libre) est gérée dans updateDashAttack() quand l'animation est terminée,
     // pour que la dernière frame (plus longue) soit affichée en entier.
