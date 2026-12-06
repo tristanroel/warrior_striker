@@ -3155,8 +3155,8 @@ function buildBigSwordTexture(scene){
 }
 
 // Les animations du joueur utilisent 'hero' : avec l'épée massive, il reprend la même frame dans 'heroBig'
-// À l'arrêt et en marche (frames 0 à 11 de hero), il tient l'épée comme sur heroBigIdle : texture 'heroBigStance'.
-var BIG_SWORD_STANCE_ANIMS = ['idle', 'runRight', 'runLeft'];
+// À l'arrêt, en marche et en saut (frames 0 à 13 de hero), il tient l'épée comme sur heroBigIdle : texture 'heroBigStance'.
+var BIG_SWORD_STANCE_ANIMS = ['idle', 'runRight', 'runLeft', 'jump', 'fall'];
 function applyBigSwordTexture(){
     if(!bigSword || !player || !player.active){ return; }
     var stance = player.anims.currentAnim && BIG_SWORD_STANCE_ANIMS.indexOf(player.anims.currentAnim.key) >= 0;
@@ -3164,10 +3164,12 @@ function applyBigSwordTexture(){
     if(player.texture.key !== wanted){ player.setTexture(wanted, player.frame.name); }
 }
 
-// 'heroBigStance' : frames 0 à 3 = heroBigIdle ; frames 4 à 11 = la marche de hero, dont on garde les
-// jambes (sous BIG_STANCE_CUT) et à laquelle on met le buste et l'épée de la pose heroBigIdle,
-// recalés sur la position de la tête de chaque frame de marche.
-var BIG_STANCE_CUT = 99;                // première ligne des jambes dans la frame
+// 'heroBigStance' : frames 0 à 3 = heroBigIdle ; frames 4 à 13 = la marche et le saut de hero, dont on garde les
+// jambes (sous le bas de la tunique) et à laquelle on met le buste et l'épée de la pose heroBigIdle,
+// recalés sur la position de la tête de chaque frame.
+var BIG_STANCE_MAIL = ['505050', '757575', '616161', '646464', '747474'];   // cotte de mailles (tunique)
+var BIG_STANCE_TROUSERS = ['EEEEEE', 'BDBDBD', 'E0E0E0', 'FFFFFF'];
+var BIG_STANCE_LAST_FRAME = 13;         // frames 4 à 11 : marche ; 12 et 13 : saut
 var BIG_STANCE_POSE_FRAME = 2;          // la frame de heroBigIdle qui sert de modèle
 var BIG_STANCE_SWORD = ['54575D', '9AACB6', '83808A', 'B24B56', '794F4A'];
 function buildBigSwordStance(scene){
@@ -3185,23 +3187,37 @@ function buildBigSwordStance(scene){
     var heroCols = Math.floor(heroImg.width / F);
     var pose = read(idleImg, BIG_STANCE_POSE_FRAME * F, 0);
     var hexAt = function(d, i){ return ((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).toUpperCase().padStart(6, '0'); };
-    var poseUpper = function(x, y){                     // buste et épée de la pose
+    // bas de la tunique : dernière ligne où apparaît la cotte de mailles, au centre de la frame
+    var hemOf = function(d){
+        var last = 0;
+        for(var y = 0; y < F; y++){
+            for(var x = 40; x < 130; x++){
+                var i = (y * F + x) * 4;
+                if(d[i + 3] === 255 && BIG_STANCE_MAIL.indexOf(hexAt(d, i)) >= 0){ last = y; }
+            }
+        }
+        return last;
+    };
+    var poseHem = hemOf(pose);
+    var poseUpper = function(x, y){                     // buste (sans le haut des jambes) et épée de la pose
         if(x < 0 || y < 0 || x >= F || y >= F){ return false; }
         var i = (y * F + x) * 4;
         if(pose[i + 3] === 0){ return false; }
-        return y < BIG_STANCE_CUT || BIG_STANCE_SWORD.indexOf(hexAt(pose, i)) >= 0;
+        var h = hexAt(pose, i);
+        if(BIG_STANCE_SWORD.indexOf(h) >= 0){ return true; }
+        return y <= poseHem && !(y > poseHem - 12 && BIG_STANCE_TROUSERS.indexOf(h) >= 0);
     };
 
     var canvas = document.createElement('canvas');
-    canvas.width = 12 * F;
+    canvas.width = (BIG_STANCE_LAST_FRAME + 1) * F;
     canvas.height = F;
     var ctx = canvas.getContext('2d');
     ctx.drawImage(idleImg, 0, 0, 4 * F, F, 0, 0, 4 * F, F);
-    for(var f = 4; f <= 11; f++){
+    for(var f = 4; f <= BIG_STANCE_LAST_FRAME; f++){
         var walk = read(heroImg, (f % heroCols) * F, Math.floor(f / heroCols) * F);
         // décalage (dx, dy) qui superpose le mieux la tête de la pose à celle de la frame de marche
         var best = { score: -1, dx: 0, dy: 0 };
-        for(var dy = -6; dy <= 6; dy++){
+        for(var dy = -12; dy <= 12; dy++){
             for(var dx = -8; dx <= 8; dx++){
                 var score = 0;
                 for(var y = 40; y < 80; y++){
@@ -3217,8 +3233,9 @@ function buildBigSwordStance(scene){
         var out = ctx.createImageData(F, F);
         var o = out.data;
         var copy = function(di, s, si){ o[di] = s[si]; o[di + 1] = s[si + 1]; o[di + 2] = s[si + 2]; o[di + 3] = s[si + 3]; };
-        for(var y2 = BIG_STANCE_CUT + best.dy; y2 < F; y2++){        // jambes de la marche
-            if(y2 < 0){ continue; }
+        // jambes de la frame : sous le bas de sa tunique, ou sous celui de la pose recalée s'il est plus haut
+        var legsFrom = Math.min(hemOf(walk), poseHem + best.dy) + 1;
+        for(var y2 = Math.max(0, legsFrom); y2 < F; y2++){
             for(var x2 = 0; x2 < F; x2++){
                 var wi2 = (y2 * F + x2) * 4;
                 var h = hexAt(walk, wi2);
