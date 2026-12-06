@@ -100,6 +100,9 @@ var text;  // info command list
 var Score = 0; // Score
 var personalBestText;
 var scoreText;
+var Money = 0;                     // pièces ramassées : l'argent du marchand (séparé du score)
+var MERCHANT_PRICE = 1000;         // prix de la potion, dessiné dans la bulle du marchand (frame 16)
+var moneyText, moneyIcon;
 var gameOverText;
 var funText;
 var messageFunText = '';
@@ -392,7 +395,12 @@ function create(){
     personalBestText.setDepth(2);
     comboText.setDepth(2);
 
-    createEndScreenUI(this);            // saisie du nom (game over / victoire)
+    // ARGENT : icône de pièce (animée) + nombre, sous le score
+    Money = 0;
+    moneyIcon = this.add.sprite(968, 256, 'hero', 209).setScale(2).setScrollFactor(0,0).setDepth(2);
+    moneyText = this.add.text(980, 247, '0', { fontFamily : 'PixelFont'}).setScrollFactor(0,0).setDepth(2);
+
+    createEndScreenUI(this);           // saisie du nom (game over / victoire)
     createScoreBoardUI(this);           // tableau des scores (avant l'écran titre)
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -459,7 +467,8 @@ function create(){
         this.physics.add.overlap(Coin, player, function(theplayer, piepiece){   // collision pieces et joueur 
             coinImpact.play();
 
-            Score++;
+            Money++;                    // l'argent, dépensé chez le marchand
+            Score++;                    // une pièce rapporte toujours aussi 1 point (non dépensé)
             piepiece.destroy();
             })
 
@@ -1343,6 +1352,7 @@ function create(){
         frameRate: 8,
         repeat: -1
     });
+    moneyIcon.anims.play('turnPiecette', true);         // l'icône de l'argent tourne comme les pièces
     this.anims.create({
         key: 'slashed',
         frames: this.anims.generateFrameNumbers('hero',{frames: [205, 206, 203]}),
@@ -1429,6 +1439,7 @@ function update(time, delta){
     }
 
     scoreText.setText('SCORE : '+ Score);                                                            // maj score
+    moneyText.setText('' + Money);                                                                    // maj argent
     gameOverText.setText(' '+ Score + ' ');                                                           // maj score
     personalBestText.setText('YOUR BEST : '+ personalBest);                                          // maj score
     comboText.setText('COMBO X '+ comboValue);                                                       // maj combo
@@ -3170,10 +3181,10 @@ function setCombo(){
     return comboValue = 0
 }
 function dealEvent(){
-    if(Score >= 1000){
+    if(Money >= MERCHANT_PRICE){                        // payé avec les pièces : le score n'est plus touché
         var merchant = Item.getChildren().find(function(item){ return item.data.list.id === 2; }).body
         merchant.checkCollision.none = true;
-        Score = Score - 1000;
+        Money = Money - MERCHANT_PRICE;
         var clover = Item.create(merchant.x + 200,merchant.y + 65,'seal',23,true);
         clover.setScale(1.5);
         clover.body.setSize(25, 25);
