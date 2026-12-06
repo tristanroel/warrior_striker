@@ -551,8 +551,9 @@ function create(){
     chronoText = this.add.text(730, 247, 'TIME ' + formatTime(0), { fontFamily : 'PixelFont', color: '#ffffff'}).setScrollFactor(0,0).setDepth(2);
 
     // NOM DE LA TECHNIQUE SPÉCIALE : affiché quelques instants quand elle part
-    specialNameText = this.add.text(750, 330, '', { fontFamily: 'PixelFont', fontSize: '24px', color: css(PALETTE.gold),
-        stroke: css(PALETTE.ink), strokeThickness: 4 }).setOrigin(0.5).setScrollFactor(0,0).setDepth(5).setVisible(false);
+    // (au-dessus du texte COMBO, même police et même taille)
+    specialNameText = this.add.text(850, 275, '', { fontFamily: 'PixelFont' })
+        .setOrigin(0, 0).setScrollFactor(0,0).setDepth(2).setVisible(false);
     // ÉCRAN D'ACCUEIL : comment ouvrir le menu des options
     optionsHintText = this.add.text(750, 600, '', { fontFamily: 'PixelFont', fontSize: '10px', color: css(PALETTE.bluePale) })
         .setOrigin(0.5).setScrollFactor(0,0).setDepth(3).setVisible(false);
@@ -5048,8 +5049,8 @@ function showSpecialName(label){
     if(!label || !specialNameText || !specialNameText.active){ return; }
     var scene = specialNameText.scene;
     scene.tweens.killTweensOf(specialNameText);
-    specialNameText.setText(label).setVisible(true).setAlpha(1).setScale(1.6);
-    scene.tweens.add({ targets: specialNameText, scale: 1, duration: 180, ease: 'Back.easeOut' });
+    specialNameText.setText(label).setVisible(true).setAlpha(1).setScale(1.3);
+    scene.tweens.add({ targets: specialNameText, scale: 1, duration: 150, ease: 'Back.easeOut' });
     scene.tweens.add({ targets: specialNameText, alpha: 0, delay: 900, duration: 350,
         onComplete: function(){ specialNameText.setVisible(false); } });
 }
