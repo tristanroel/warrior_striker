@@ -98,16 +98,12 @@ var nowTime = 0;              // horloge de la frame en cours, mise à jour au d
 var comboText;
 var text;  // info command list
 var Score = 0; // Score
-var UserName = '';
 var personalBestText;
 var scoreText;
-var HighScore;
-var HighScoreText;
 var gameOverText;
 var funText;
 var messageFunText = '';
 var messageFunTextList;
-var NameText;
 
 var healthBar; 
 var specialBar;
@@ -145,10 +141,17 @@ var enemyCanDie = false;
 
 var personalBest;                                               //best score in localStorage
 var GameOver = false;
-var Alphabet;
-var AlphabetCount = 1;
-var NameValueArray;
-var EnterNameIsFinish;
+// TABLEAU DES SCORES ET SAISIE DU NOM
+var LEADERBOARD_SIZE = 5;          // nombre de scores gardés (dans le localStorage du navigateur)
+var NAME_MAX_LENGTH = 10;          // 10 cases sur l'écran de saisie
+var NAME_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';   // la case vide (affichée _) sert à terminer
+var lastAddedRank = -1;            // rang du dernier score ajouté, surligné sur le tableau (-1 = aucun)
+var endScreen = null;              // null, 'nameEntry' (saisie du nom) ou 'waitRestart' (J / X pour rejouer)
+var nameSlots = [];                // lettres déjà validées
+var nameLetterIndex = 0;           // lettre proposée dans la case en cours (index dans NAME_LETTERS)
+var nameBoxes, nameLetterTexts, nameTitleText, nameHintText;
+var scoreBoardBg, scoreBoardTitle, scoreBoardRows, scoreBoardHint;
+var currentScene;                  // la scène, pour pouvoir redémarrer depuis un événement clavier / manette
 var gameIsFinish;
 var resolveSpecialCombos = function(){ return false; };  // définie dans create(), appelée au début de update()
 var gameOverStartTime = null;   // moment (ms) où le game over a commencé, null tant que le joueur est en vie
@@ -195,7 +198,9 @@ function create(){
     theBossIsHere = false
     var resetBlockCounter = 0;
     startGame = true;
-    scoreView = false;
+    scoreView = true;                   // le tableau des scores s'affiche avant l'écran titre
+    endScreen = null;
+    currentScene = this;
     attackintheair = false;
     counterMovePlayer = 0;
     playerVelocityX = 0;
@@ -206,15 +211,12 @@ function create(){
     enemyNumberId = 0;
     rageMode = false;
     canShoryu = true;
-    NameValueArray = [];
-    EnterNameIsFinish = false;
     gameIsFinish = false;
     gameOverStartTime = null;
     comboValue = 0;
     lastHitTime = 0;
     attackBufferUntil = 0;
     messageFunTextList = ['pouet','Good!', 'Nice!','Yes!','Great!','Cool!','Perfect!','Graceful!','Nicely Done! ','Impressive!','Remarkable!','Powerful!','Very Nice!!','Excellent!!','Slice!!','RAGE MODE !','Good Job!','Well-Done!','Crush!!','Super!','Spreads!','Really Good!!','Nice Trick!!','Ruthless!','','Nice Butchery!!','YES!!','Technical!','Killings!!','Execution!!','Excessive!!','PrettyDanceStep!!','"Baked-Ham"','FATALITY!!!','Continue?','Rhythmic!!','Nice Synthesis!!','Fatal Sequence!!!','OVERDRIVE!!!','High Velocity!!','Dithirambic!!','You Are Scary!!','Well!!','Right!!','Without Respite!','Tenseiken Slash!!','Finish Them!!','DESTRUCTOR-MODE','Relentless!!','In Mind!!','INSANE!!','Merciless!!!','WhatAreYourLimits!?','BELLISSIMO!!','Tasty!!!!','Still COOL!!','DRY!!','Hard!!!','Impressed!!!','Don\'t Cry Baby!!','','GRANDIOSE!!!','SunlightYellowOverdrive!!','EXPLOSIVE!','DestroyYourEnemies!!','Very Cool!','FeedsYourBladeWithBlood!','Bullying!!!','Too Fast!!','I can\'t Follow!!','Nice Try!!','Easy to Break!','Emotional Damage!!','BURNING!!','Very Well!','Obliterate!!!','Grinding!!','Blade Infusion!!!','Splash!!','Quarter Circle!!','Divide!!','BreezeFromTheAir!!','splits!','Angry Kid!!','BROKEN!!','Without Limit!','UNBELIEVABLE!!','Enraged!!','Delicately!','Strike!','Famous!!','Magic!!','Very Good!','For Honor!!','Deadly Dance!!!','Heroic Madness!!!','Last Breath!!','Twisted Barrel!!','Unlimited!!','Wind Dance!!!','Slash!!','Iron Wall!!','Great Performance!','SUCCESS!!!','Cutting Edge!!','Brilliant!!','Human Blade!!!','Audacious!','Sharpness!!!','SHRED!!','Fatal Blow!!! ','LETHAL!','Quick Destruction!','BURNING!!','Synchronized!!','Pungent!','SPICY!','Efficient!!','Okey!!','COMBO-BREAKER!!!','Deadly!!!','Lethal Shot!!!','SERIOUS SEQUENCE!','You Got It, Baby?!!','Effective!!','CLEAN!!','it\'s not possible!?','OUGISHIPUKOGETSUSAN!','Fast Fury!!!','INTENSE!!','Sword Master!!','Destroy Them All!!','Slices The Universe!!','WAOUH!!!','Rapid Anger','Incredible!!','Marvelous!!','Oh My God!','OneTooMany?!','Unthinkable!!','OWN!!','Gracious!!','MAD!!','Powerful!!','STRONG!!','Fast Combo!!!','HowAreYouToday?','Dance Of Death!!','KILL THEM ALL!!','MASSACRE!!','Beautifull!!','No Time To Die !!!','For Glory!!!','Sensational!!','OK!!!','WonderFull!!!','Gorgeous!','NO MERCY','Excellent!!!','Mesmerizing!!','Quick And Efficient!','HEAVY!!','CumberSome!!!','BERSERKER!!','Crazed!!','Fabulous!!','So Bulky!','Overwhelming!!','OVERKILL!!!','In Trance State!','BIG FLOW!!','High-intensity!!!','Invincible!!','Overly Strong!!!','Amazing!!!','OverPowering!','Hypnotic!!','Stupefying!!','You\'re a GOD!!','Beyond the Limits!', 'CRAZY!!!', 'IMPOSSIBLE!!!','Take My Virginity!!','DIVINE !!','You\'re a MONSTER!!']
-    Alphabet = ['end','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','',' Confirm'];
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     /// SONG
     themeSong = this.sound.add('theme',{volume: 0.09});
@@ -380,15 +382,15 @@ function create(){
     gameOverText = this.add.text(682,530, '', { fontFamily : 'PixelFont', fontSize : '40px'}).setScrollFactor(0,0);
     comboText = this.add.text(850,295,'COMBO X0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
     funText = this.add.text(850,315,'',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
-    NameText = this.add.text(563,450,'',{ fontFamily : 'PixelFont', fontSize : '50px', color: '#3d3d3d'}).setScrollFactor(0,0);
     gameOverText.setDepth(-2);
     text.setDepth(2);
     funText.setDepth(2);
     scoreText.setDepth(2);
     personalBestText.setDepth(2);
     comboText.setDepth(2);
-    NameText.setDepth(2);
-    NameText.setVisible(false);
+
+    createEndScreenUI(this);            // saisie du nom (game over / victoire)
+    createScoreBoardUI(this);           // tableau des scores (avant l'écran titre)
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -726,7 +728,7 @@ function create(){
     // comme dans une partie normale, puis le boss apparaît quand on avance dans l'arène.
     var teleportToBoss = function(){
         if(theBossIsHere || GameOver){ return; }           // évite de détruire le boss déjà présent
-        if(startGame){ startGameEvent(); }                  // depuis l'écran titre : lance la partie
+        while(startGame){ startGameEvent(); }               // tableau des scores / écran titre : lance la partie
         hittableObject.clear(true, true);                   // comme en passant un bloc reset
         resetBlockCounter = 4;
         player.setPosition(40100, 1790);
@@ -792,6 +794,7 @@ function create(){
     };
 
     var pushInput = function(action){
+        if(handleMenuInput(action)){ return; }                      // écran de fin : saisie du nom, rejouer
         inputHistory.push({ action: action, time: performance.now() });
         if(inputHistory.length > 8){ inputHistory.shift(); }
         for(var m = 0; m < SPECIAL_MOVES.length; m++){
@@ -877,17 +880,13 @@ function create(){
             gamepadJump = true;
         }
         if(index === PAD.X){                                                          // attaque
-            gamepadAttack = true;
-            startGameEvent();
+            if(startGame){ startGameEvent(); }                                        // tableau des scores / écran titre
+            else { gamepadAttack = true; }
         }
         if(index === PAD.B && player.data.list.Potion === true){                     // potion
             player.data.list.Potion = false;
             player.data.list.health = 10;
             itembar.setFrame(11);
-        }
-        if(counterMovePlayer === 999){                                                // saisie du nom (comme Z / S au clavier)
-            if(index === PAD.UP){ AlphabetCount++; if(AlphabetCount > 26){ AlphabetCount = 0; } }
-            if(index === PAD.DOWN){ AlphabetCount--; if(AlphabetCount < 0){ AlphabetCount = 26; } }
         }
 
         var action = PAD_ACTIONS[index];
@@ -1430,7 +1429,6 @@ function update(time, delta){
     gameOverText.setText(' '+ Score + ' ');                                                           // maj score
     personalBestText.setText('YOUR BEST : '+ personalBest);                                          // maj score
     comboText.setText('COMBO X '+ comboValue);                                                       // maj combo
-    NameText.setText(''+ NameValueArray.toString().replaceAll(',', '') + Alphabet[AlphabetCount]);                                                       // maj combo
     this.physics.moveToObject(spawnDetector, player, 700, 40);                                           // spawnDetector position
 
     if(comboValue >= messageFunTextList.length){
@@ -1475,13 +1473,8 @@ function update(time, delta){
 
          if(player.body.position.x < 950){
              controlHelp.setVisible(true);
-             if(scoreView){
-                 controlHelp.setFrame(13);
-
-            }else{
-                controlHelp.alpha = 2.150 - ((player.body.position.x / 1000) * 2)                                                // opacity // control help
-                controlHelp.setFrame(0);
-            }
+             controlHelp.alpha = 2.150 - ((player.body.position.x / 1000) * 2)                                                // opacity // control help
+             controlHelp.setFrame(0);
          }
          else if(player.body.position.x > 1050 && player.body.position.x < 2030){
             controlHelp.alpha = 1;
@@ -1691,7 +1684,6 @@ function update(time, delta){
 
             if(!gameIsFinish){
                 player.once('animationcomplete', ()=>{                                       // GAME OVER
-                    AlphabetCount = 1;
                     this.anims.pauseAll();
                     GameOver = true;
                     gameoverSong.play();
@@ -1710,34 +1702,28 @@ function update(time, delta){
             player.data.list.health = 0;
         }
 
-        // Après 5 s : écran de fin, sauvegarde du record, et attente de l'attaque pour recommencer
+        // Après 5 s : écran de fin (saisie du nom si le score entre au tableau), sauvegarde du record.
+        // Les appuis de cet écran passent par handleMenuInput() (clavier et manette) ; J / X relance la partie.
         if(time - gameOverStartTime >= 5000){
             touchesAttack.enabled = true;
 
             if(GameOver === true){
                 gameOverText.setDepth(3);
+                controlHelp.alpha = 1;
 
-                if(gameIsFinish){
-                    controlHelp.setFrame(20);
+                if(endScreen === null){
+                    if(Score > personalBest){
+                        localStorage.setItem('score', Score)
+                    }
+                    openEndScreen();
+                }
+                if(endScreen === 'nameEntry' || (endScreen === 'waitRestart' && nameSlots.length > 0)){
+                    controlHelp.setFrame(gameIsFinish ? 20 : 14);           // 14 : NEW RECORD + cases du nom
                 }else{
-                    controlHelp.setFrame(15);
+                    controlHelp.setFrame(gameIsFinish ? 20 : 15);
                 }
-                NameText.setVisible(false);
-
-                if(Score > personalBest){
-                    localStorage.setItem('score', Score)
-                }
-
-                if(touchesAttack._justDown === true  || padPressed(2)){                       // Restart Game
-                    this.registry.destroy(); //destroy registry
-                    this.events.off(); // disable all active events
-                    this.scene.start(); // restart current scene
-                    gameoverSong.stop();
-                    spawnCounter = 0;
-                    Score = 0;
-                    GameOver = false;
-                    this.anims.resumeAll();
-                    counterMovePlayer = 0;
+                if(endScreen === 'nameEntry'){
+                    updateNameEntry(time);                                    // case en cours qui clignote
                 }
             }
         }
@@ -1776,20 +1762,8 @@ function update(time, delta){
         if(Phaser.Input.Keyboard.JustDown(upkey) || gamepadJump === true){                                                //jump 
             if(counterMovePlayer === 0){
                 jumpAction();
-            }else if(counterMovePlayer === 999){
-                AlphabetCount++ 
-                if(AlphabetCount > 26){AlphabetCount = 0};
-
-            }    
-        }
-
-
-        if(Phaser.Input.Keyboard.JustDown(downkey)){
-            if(counterMovePlayer === 999){
-                AlphabetCount-- 
-                if(AlphabetCount < 0){AlphabetCount = 26}
             }
-        }  
+        }
 
 
         if(player.body.velocity.y > 0 &&                                                                    //fall
@@ -1806,9 +1780,6 @@ function update(time, delta){
 
 
         if (touchesGuard.isDown || padPressed(3)){                                                                //guard     
-            if(counterMovePlayer >= 999){
-                NameValueArray.pop();
-            }        
             if(counterMovePlayer === 0 ){
                 if(playerInGround === true){
                     player.setVelocityX(0);
@@ -1835,11 +1806,11 @@ function update(time, delta){
         }
         else if(attackPressed){                                                                                 //attack
             gamepadAttack = false;
-            // counterMovePlayer : 0 = libre, 1 = 1er coup, 2 = suite de la chaîne J,J,J, 999+ = saisie du nom.
+            // counterMovePlayer : 0 = libre, 1 = 1er coup, 2 = suite de la chaîne J,J,J, 999 = mort / fin.
             // Les autres valeurs sont des états (14 garde, 28 knockback, 32-36 spéciales, 53 escalade)
             // qu'un appui ne doit pas modifier. Avant, chaque appui ajoutait +1 : en martelant J pendant
             // un Ultra (33), on passait par 35 et on devenait invincible par accident.
-            if(counterMovePlayer < 2 || counterMovePlayer >= 999){
+            if(counterMovePlayer < 2){
                 counterMovePlayer++;
             }
             cameraPlayer.shakeEffect.progress = 0                                                   //shaker camera reset
@@ -1853,28 +1824,6 @@ function update(time, delta){
                     // Appui trop tôt dans la chaîne : rien n'est parti, on le garde en mémoire
                     if(counterMovePlayer === 2 && currentAnimKey() === animBefore){
                         attackBufferUntil = time + ATTACK_BUFFER_MS;
-                    }
-                }
-                if(counterMovePlayer >= 999){
-
-                    if(NameValueArray.includes('end')){
-                        NameValueArray.pop();
-                        UserName = NameValueArray.toString().replaceAll(',', '')
-                        localStorage.setItem('name', UserName);
-                        NameValueArray = [UserName];
-                        EnterNameIsFinish = true;
-
-                    }else{
-                        if(NameValueArray.length <= 11){
-                            if(EnterNameIsFinish === false){
-                                NameValueArray.push(Alphabet[AlphabetCount]);
-                                AlphabetCount = 1;
-                            }else{ EnterNameIsFinish = true;}
-                        }else{
-                            NameValueArray.length = 10;
-                            NameValueArray.pop();
-                            NameValueArray.push(Alphabet[0]);
-                        }
                     }
                 }
             }else{                                      //playerInGround = false
@@ -3237,41 +3186,175 @@ function dealEvent(){
         }
     }
 }
-function uploadScore(username, score) {
-    var request = new XMLHttpRequest();
-    request.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status == 200) {
-            console.log('ok');
-            console.log(username + score);
-        }
+// J / X : tableau des scores -> écran titre -> partie
+function startGameEvent(){
+    if(!startGame){ return; }
+    if(scoreView){                                      // tableau des scores -> écran titre
+        scoreView = false;
+        lastAddedRank = -1;
+        setScoreBoardVisible(false);
+        return;
     }
-    request.open("GET", "uploadscore.php?user=" + username + "&score=" + score);
-    request.setRequestHeader("Content-type", "application/json");
-    request.send();
+    player.x = 680;                                     // écran titre -> partie
+    player.y = 1890;
+    playerVelocityX = 270;
+    touchesAttack.enabled = true;
+    spawnDetector.body.position.x = player.x - 390
+    spawnDetector.body.position.y = player.y - 240
+    startGame = false;
+    rageCloud.anims.play('rage',true);
+    soundVolume = 1;
+    themeSong.play();
 }
 
-function startGameEvent(){
-    if(startGame){
-        if(scoreView){
-        }else{
-            player.x = 680;
-            player.y = 1890;
-            playerVelocityX = 270;
-            touchesAttack.enabled = true;
-            spawnDetector.body.position.x = player.x - 390
-            spawnDetector.body.position.y = player.y - 240
-            startGame = false;
-            rageCloud.anims.play('rage',true);
-            soundVolume = 1;
-            themeSong.play();
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// TABLEAU DES SCORES (localStorage 'leaderboard' : [{name, score}], du meilleur au moins bon)
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+function loadLeaderboard(){
+    try{
+        var data = JSON.parse(localStorage.getItem('leaderboard'));
+        if(Array.isArray(data)){
+            return data.filter(function(e){ return e && typeof e.name === 'string' && typeof e.score === 'number'; });
         }
+    }catch(e){}
+    return [];
+}
 
-    }else{
-        if(scoreView === true){
-            startGame = true;
-            scoreView = false;
-            HighScoreText.setVisible(false);
+function qualifiesForLeaderboard(score){
+    if(!(score > 0)){ return false; }
+    var board = loadLeaderboard();
+    return board.length < LEADERBOARD_SIZE || score > board[board.length - 1].score;
+}
+
+function addToLeaderboard(name, score){
+    var board = loadLeaderboard();
+    var entry = { name: name, score: score };
+    board.push(entry);
+    board.sort(function(a, b){ return b.score - a.score; });   // à égalité, l'ancien score reste devant
+    board = board.slice(0, LEADERBOARD_SIZE);
+    lastAddedRank = board.indexOf(entry);
+    localStorage.setItem('leaderboard', JSON.stringify(board));
+}
+
+function createScoreBoardUI(scene){
+    var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
+    var board = loadLeaderboard();
+    scoreBoardBg = scene.add.rectangle(750, 440, 751.5, 477, 0x3D3D3D).setScrollFactor(0,0).setDepth(5);
+    scoreBoardTitle = scene.add.text(750, 260, 'HIGH SCORES', style('40px', '#FDCA7F')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    scoreBoardRows = [];
+    for(var i = 0; i < LEADERBOARD_SIZE; i++){
+        var e = board[i];
+        var color = (i === lastAddedRank) ? '#FDCA7F' : '#ffffff';     // le score qui vient d'être ajouté
+        var y = 340 + i * 45;
+        scoreBoardRows.push(scene.add.text(520, y, (i + 1) + '. ' + (e ? e.name : '----------'), style('28px', color)).setScrollFactor(0,0).setDepth(5));
+        scoreBoardRows.push(scene.add.text(980, y, e ? String(e.score) : '0', style('28px', color)).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5));
+    }
+    scoreBoardHint = scene.add.text(750, 600, 'PRESS J / X', style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    setScoreBoardVisible(scoreView);
+}
+
+function setScoreBoardVisible(visible){
+    [scoreBoardBg, scoreBoardTitle, scoreBoardHint].concat(scoreBoardRows).forEach(function(obj){ obj.setVisible(visible); });
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// ÉCRAN DE FIN : SAISIE DU NOM (frame 14 du controlHelp : 10 cases ; frame 20 victoire : cases dessinées ici)
+// Haut / bas : change la lettre ; attaque : valide ; garde : efface ; case vide (_) + attaque : termine
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+function createEndScreenUI(scene){
+    nameBoxes = [];
+    nameLetterTexts = [];
+    for(var i = 0; i < NAME_MAX_LENGTH; i++){
+        var x = 578.25 + 37.5 * i;                      // centres des cases de la frame 14
+        var y = 482.75;
+        nameBoxes.push(scene.add.rectangle(x, y, 34.5, 36, 0xFFFDF7).setScrollFactor(0,0).setDepth(3).setVisible(false));
+        nameLetterTexts.push(scene.add.text(x, y, '', { fontFamily: 'PixelFont', fontSize: '32px', color: '#3d3d3d' })
+            .setOrigin(0.5).setScrollFactor(0,0).setDepth(4).setVisible(false));
+    }
+    nameTitleText = scene.add.text(750, 445, 'ENTER YOUR NAME', { fontFamily: 'PixelFont', fontSize: '24px', color: '#3d3d3d' })
+        .setOrigin(0.5).setScrollFactor(0,0).setDepth(4).setVisible(false);
+    nameHintText = scene.add.text(944, 462, 'Z/S : LETTER\nJ : OK\nI : DELETE\n_ + J : END', { fontFamily: 'PixelFont', fontSize: '12px', color: '#3d3d3d' })
+        .setScrollFactor(0,0).setDepth(4).setVisible(false);
+}
+
+function openEndScreen(){
+    nameSlots = [];
+    nameLetterIndex = 0;
+    if(!qualifiesForLeaderboard(Score)){
+        endScreen = 'waitRestart';
+        return;
+    }
+    endScreen = 'nameEntry';
+    nameLetterTexts.forEach(function(t){ t.setVisible(true); });
+    nameHintText.setVisible(true);
+    if(gameIsFinish){                                   // la frame de victoire n'a pas de cases
+        nameBoxes.forEach(function(b){ b.setVisible(true); });
+        nameTitleText.setVisible(true);
+    }
+}
+
+function updateNameEntry(time){
+    var blinkOn = Math.floor(time / 250) % 2 === 0;
+    for(var i = 0; i < NAME_MAX_LENGTH; i++){
+        var t = nameLetterTexts[i];
+        if(i < nameSlots.length){
+            t.setText(nameSlots[i]).setAlpha(1);
+        }else if(i === nameSlots.length){
+            var c = NAME_LETTERS[nameLetterIndex];
+            t.setText(c === ' ' ? '_' : c).setAlpha(blinkOn ? 1 : 0.3);
+        }else{
+            t.setText('');
         }
     }
+}
+
+function finishNameEntry(){
+    var name = nameSlots.join('');
+    localStorage.setItem('name', name);
+    addToLeaderboard(name, Number(Score));
+    nameLetterTexts.forEach(function(t, i){ t.setText(nameSlots[i] || '').setAlpha(1); });
+    nameHintText.setText('J : REPLAY');
+    endScreen = 'waitRestart';
+}
+
+// Appelée par pushInput (clavier et manette). Renvoie true si l'action a servi à l'écran de fin.
+function handleMenuInput(action){
+    if(endScreen === 'nameEntry'){
+        var n = NAME_LETTERS.length;
+        if(action === 'UP'){ nameLetterIndex = (nameLetterIndex + 1) % n; }
+        else if(action === 'DOWN'){ nameLetterIndex = (nameLetterIndex - 1 + n) % n; }
+        else if(action === 'GUARD' && nameSlots.length > 0){
+            nameLetterIndex = NAME_LETTERS.indexOf(nameSlots.pop());     // on reprend la lettre effacée
+        }
+        else if(action === 'ATTACK'){
+            var c = NAME_LETTERS[nameLetterIndex];
+            if(c === ' '){
+                if(nameSlots.length > 0){ finishNameEntry(); }
+            }else{
+                nameSlots.push(c);                      // la lettre reste proposée pour la case suivante
+                if(nameSlots.length >= NAME_MAX_LENGTH){ finishNameEntry(); }
+            }
+        }
+        return true;
+    }
+    if(endScreen === 'waitRestart'){
+        if(action === 'ATTACK'){ restartGame(); }
+        return true;
+    }
+    return false;
+}
+
+function restartGame(){
+    var scene = currentScene;
+    endScreen = null;
+    scene.registry.destroy(); //destroy registry
+    scene.events.off(); // disable all active events
+    scene.scene.start(); // restart current scene
+    gameoverSong.stop();
+    spawnCounter = 0;
+    Score = 0;
+    GameOver = false;
+    scene.anims.resumeAll();
+    counterMovePlayer = 0;
 }
 
