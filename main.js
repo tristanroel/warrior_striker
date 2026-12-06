@@ -88,6 +88,40 @@ var DASH_CANCELABLE = [1, 2, 33, 35, 36, DASH_ATTACK_STATE];
 // MANETTE
 var theGamePad = null;  // dernière manette utilisée (null tant qu'aucune)
 var inputDevice = 'keyboard';  // dernier contrôleur utilisé ('keyboard' ou 'gamepad') : choisit la version des aides
+var gamepadDeviceSeen = false; // une manette a déjà été vue (au premier coup d'œil, les aides passent en manette)
+var lastPadState = {};         // état précédent des boutons et des axes de chaque manette (détection des appuis)
+
+// Lit directement les manettes du navigateur (indépendamment de Phaser), à chaque frame : un bouton qui
+// vient d'être enfoncé ou un axe qui a bougé d'au moins PAD_AXIS_MOVE depuis sa dernière valeur de
+// référence fait passer les aides en version manette. On ne réagit qu'aux changements : un axe qui reste
+// à une valeur fixe (croix directionnelle vue comme un axe, à 1.28 au repos sur certaines manettes) ne
+// force pas la manette quand le joueur repasse au clavier.
+var PAD_AXIS_MOVE = 0.5;
+function pollGamepadDevice(){
+    if(!navigator.getGamepads){ return; }
+    var pads = navigator.getGamepads();
+    for(var i = 0; i < pads.length; i++){
+        var pad = pads[i];
+        if(!pad || !pad.connected){ continue; }
+        if(!gamepadDeviceSeen){ gamepadDeviceSeen = true; inputDevice = 'gamepad'; }   // manette branchée
+        var prev = lastPadState[pad.index];
+        var now = { buttons: [], axes: [] };
+        var b, a;
+        for(b = 0; b < pad.buttons.length; b++){ now.buttons.push(pad.buttons[b].pressed); }
+        for(a = 0; a < pad.axes.length; a++){ now.axes.push(pad.axes[a]); }
+        if(prev){
+            for(b = 0; b < now.buttons.length; b++){ if(now.buttons[b] && !prev.buttons[b]){ inputDevice = 'gamepad'; } }
+            for(a = 0; a < now.axes.length; a++){
+                if(prev.axes[a] !== undefined && Math.abs(now.axes[a] - prev.axes[a]) < PAD_AXIS_MOVE){
+                    now.axes[a] = prev.axes[a];                 // pas assez bougé : on garde la référence
+                }else if(prev.axes[a] !== undefined){
+                    inputDevice = 'gamepad';
+                }
+            }
+        }
+        lastPadState[pad.index] = now;
+    }
+}
 var gamepadJump;        // : boolean, saut demandé à la manette
 var gamepadAttack;      // : boolean, attaque demandée à la manette
 var pollGamepadStick = function(){};  // définie dans create(), appelée au début de update()
@@ -1603,6 +1637,7 @@ function update(time, delta){
 
     nowTime = time;
     pollGamepadStick();                                         // directions du stick gauche
+    pollGamepadDevice();                                        // aides : clavier ou manette
     var specialFired = resolveSpecialCombos();                  // attaques spéciales (clavier et manette)
 
     // FIN DU COMBO : plus de COMBO_WINDOW_MS sans toucher d'ennemi -> les points du combo sont encaissés.
