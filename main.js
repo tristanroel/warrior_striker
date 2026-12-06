@@ -398,7 +398,7 @@ function create(){
     // ARGENT : icône de pièce (animée) + nombre, sous le score
     Money = 0;
     moneyIcon = this.add.sprite(968, 256, 'hero', 209).setScale(2).setScrollFactor(0,0).setDepth(2);
-    moneyText = this.add.text(980, 247, '0', { fontFamily : 'PixelFont'}).setScrollFactor(0,0).setDepth(2);
+    moneyText = this.add.text(980, 247, ': 0', { fontFamily : 'PixelFont', color: '#ffffff'}).setScrollFactor(0,0).setDepth(2);
 
     createEndScreenUI(this);           // saisie du nom (game over / victoire)
     createScoreBoardUI(this);           // tableau des scores (avant l'écran titre)
@@ -1438,7 +1438,7 @@ function update(time, delta){
     }
 
     scoreText.setText('SCORE : '+ Score);                                                            // maj score
-    moneyText.setText('' + Money);                                                                    // maj argent
+    moneyText.setText(': ' + Money);                                                                   // maj argent
     gameOverText.setText(' '+ Score + ' ');                                                           // maj score
     personalBestText.setText('YOUR BEST : '+ personalBest);                                          // maj score
     comboText.setText('COMBO X '+ comboValue);                                                       // maj combo
@@ -3289,7 +3289,7 @@ function createEndScreenUI(scene){
     }
     nameTitleText = scene.add.text(750, 445, 'ENTER YOUR NAME', { fontFamily: 'PixelFont', fontSize: '24px', color: '#3d3d3d' })
         .setOrigin(0.5).setScrollFactor(0,0).setDepth(4).setVisible(false);
-    nameHintText = scene.add.text(944, 462, 'Z/S : LETTER\nJ : OK\nI : DELETE\n_ + J : END', { fontFamily: 'PixelFont', fontSize: '12px', color: '#3d3d3d' })
+    nameHintText = scene.add.text(944, 462, 'Z/S : LETTER\nJ : OK\nI : DELETE\n_ + J : END', { fontFamily: 'PixelFont', fontSize: '12px', color: '#ffffff' })
         .setScrollFactor(0,0).setDepth(4).setVisible(false);
 }
 
