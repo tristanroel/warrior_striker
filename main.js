@@ -4483,6 +4483,7 @@ function timeQualifies(){
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 var SUPABASE_URL = 'https://nhlwarrmofkfrrxbmaix.supabase.co';   // racine du projet, sans /rest/v1
 var SUPABASE_ANON_KEY = 'sb_publishable_cpkScvrEKQnyylXU1lwJcw_59Mi8mz7';         // clé 'publishable' du projet
+var ONLINE_TIMEOUT_MS = 6000;         // délai max d'une requête avant de passer en LOCAL SCORES
 var onlineBoards = { score: null, time: null };   // dernière liste reçue par catégorie
 var onlineFailed = { score: false, time: false }; // le dernier chargement a échoué
 var onlinePending = null;           // Promise de l'envoi en cours (le chargement l'attend)
