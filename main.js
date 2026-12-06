@@ -46,6 +46,19 @@ var DASH_TOTAL_MS = 312;    // glissade qui ralentit jusqu'à l'arrêt (frame 92
 var DASH_SPEED = 2.5;       // × la vitesse de marche (distance ≈ 76 px × DASH_SPEED)
 var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
 var DASH_ATTACK_STATE = 41; // attaque en dash : J pendant le dash
+// ENNEMI DORÉ : à chaque quart du parcours (départ -> arène du boss), le prochain ennemi qui sort
+// d'un spawner devient doré : plus rapide, plus résistant, mieux récompensé.
+var LEVEL_START_X = 680;            // départ du joueur
+var LEVEL_BOSS_X = 40100;           // entrée de l'arène du boss
+var GOLDEN_TINT = 0xFFC93C;
+var GOLDEN_TYPES = ['Enemy1', 'Assassin', 'SpearMan', 'PoleAxe', 'RunMan'];   // pas d'arbalétrier, caisse ni boss
+var GOLDEN_ANIM_SPEED = 1.4;        // animations 40 % plus rapides (attaques, reculs, rétablissements)
+var GOLDEN_MOVE_SPEED = 1.5;        // déplacements 50 % plus rapides
+var GOLDEN_HEALTH_MULT = 2;         // 2x plus de vie
+var GOLDEN_COIN_MULT = 3;           // 3x plus de pièces
+var GOLDEN_SCORE_BONUS = 500;       // points en le battant
+var goldenMarksPassed = 0;          // quarts déjà franchis (0 à 3)
+var goldenQueued = 0;               // ennemis dorés en attente du prochain spawner
 // Attaques au sol que le dash peut interrompre (dash cancel) : chaîne J,J,J (1, 2), Ultra (33),
 // Spinning (35), Shield Tackle (36), attaque en dash (41). Pas en garde, knockback, escalade ni mort.
 var DASH_CANCELABLE = [1, 2, 33, 35, 36, DASH_ATTACK_STATE];
@@ -232,6 +245,8 @@ function create(){
     scoreView = true;                   // le tableau des scores s'affiche avant l'écran titre
     endScreen = null;
     titleShownAt = null;
+    goldenMarksPassed = 0;
+    goldenQueued = 0;
     currentScene = this;
     attackintheair = false;
     counterMovePlayer = 0;
@@ -596,7 +611,11 @@ function create(){
             var enemyType = entry[1];
             this.physics.add.collider(layer, spawnDetector, function(detector, spawn){
                 consumeSpawner(detector, spawn);
-                createEnemies(spawn, enemyType, false);
+                var newEnemy = createEnemies(spawn, enemyType, false);
+                if(goldenQueued > 0 && GOLDEN_TYPES.indexOf(enemyType) !== -1){     // un quart vient d'être franchi
+                    goldenQueued--;
+                    makeGolden(newEnemy);
+                }
             });
         }, this);
 
@@ -793,6 +812,8 @@ function create(){
         while(startGame){ startGameEvent(); }               // tableau des scores / écran titre : lance la partie
         hittableObject.clear(true, true);                   // comme en passant un bloc reset
         resetBlockCounter = 4;
+        goldenMarksPassed = 3;                              // pas d'ennemis dorés en file d'attente
+        goldenQueued = 0;
         player.setPosition(40100, 1790);
         player.setVelocity(0, 0);
         spawnDetector.body.position.x = player.x - 390;
@@ -1745,7 +1766,16 @@ function update(time, delta){
 
                 if(currentEnemy.data.list.EnemyIsDie === true)                                              // Delete Enemies 
                 {
-                    for(let i = 0;i < currentEnemy.data.list.randomValue / 4; i++){
+                    var coinCount = currentEnemy.data.list.randomValue / 4;
+                    if(currentEnemy.data.list.golden){                                      // ennemi doré : récompense
+                        coinCount = coinCount * GOLDEN_COIN_MULT;
+                        Score = Score + GOLDEN_SCORE_BONUS;
+                        var bonusText = this.add.text(currentEnemy.x, currentEnemy.y - 80, '+' + GOLDEN_SCORE_BONUS,
+                            { fontFamily: 'PixelFont', fontSize: '24px', color: '#FFC93C' }).setOrigin(0.5).setDepth(1);
+                        this.tweens.add({ targets: bonusText, y: bonusText.y - 60, alpha: 0, duration: 1200,
+                            onComplete: function(){ bonusText.destroy(); } });
+                    }
+                    for(let c = 0; c < coinCount; c++){
                         createCoin(currentEnemy)
                     }
                     // Delete arrow for the crossbow enemy
@@ -1878,6 +1908,13 @@ function update(time, delta){
                     playerCanFall = true;
                 }
             }
+
+        // ENNEMI DORÉ : à 25 %, 50 % et 75 % du parcours, le prochain ennemi sera doré
+        if(!startGame && goldenMarksPassed < 3 &&
+            player.x >= LEVEL_START_X + (LEVEL_BOSS_X - LEVEL_START_X) * (goldenMarksPassed + 1) / 4){
+            goldenMarksPassed++;
+            goldenQueued++;
+        }
 
         if(counterMovePlayer === DASH_STATE){                                                               //dash
             updateDash();                                       // après le bloc ci-dessus, qui remet la vitesse à 0
@@ -2781,7 +2818,33 @@ function createEnemies(enemySpawner, typeOfEnemy,stopmove){                     
         enemyone.body.checkCollision.right = false;
         enemyone.setData('rdmV',Phaser.Math.Between(1,2));
         enemyone.setData('health', 3);
-    }       
+    }
+    return enemyone;
+}
+
+// Transforme un ennemi en ennemi doré : teinte dorée, paillettes, plus rapide et plus résistant
+function makeGolden(enemy){
+    enemy.setData('golden', true);
+    enemy.setData('speedMul', GOLDEN_MOVE_SPEED);
+    enemy.setData('health', enemy.data.list.health * GOLDEN_HEALTH_MULT);
+    enemy.anims.timeScale = GOLDEN_ANIM_SPEED;
+    enemy.setTint(GOLDEN_TINT);
+
+    var sparkles = currentScene.add.particles('hitSpark').setDepth(1);    // paillettes qui montent autour de lui
+    sparkles.createEmitter({
+        follow: enemy,
+        followOffset: { y: -20 },
+        frequency: 90,
+        lifespan: 600,
+        speedX: { min: -30, max: 30 },
+        speedY: { min: -90, max: -40 },
+        scale: { start: 1.2, end: 0 },
+        alpha: { start: 0.9, end: 0 },
+        tint: [0xFFE14D, 0xFFFFFF, GOLDEN_TINT],
+        blendMode: 'ADD',
+        emitZone: { source: new Phaser.Geom.Rectangle(-25, -50, 50, 100) },
+    });
+    enemy.once('destroy', function(){ sparkles.destroy(); });
 }
 
 function enemyStand(enmy1){                                                                             // enemy stance
@@ -2800,7 +2863,7 @@ enemy1.setBounce(0, 0)
         if(GameOver === false){
             setAnimListener(enemy1, 'walkFront', ()=>{
                 if(animsName === enemy1.anims.currentAnim.key){
-                        game.physics.moveToObject(enemy1, target, enemy1.data.list.randomValue);
+                        game.physics.moveToObject(enemy1, target, enemy1.data.list.randomValue * (enemy1.data.list.speedMul || 1));
                         enemy1.setVelocityY(300);
                         if(enemy1.body.velocity.x != 0){    //flip enemy
                             if(enemy1.body.velocity.x < 0){
@@ -2821,7 +2884,7 @@ function enemyWalkBack(enemy1,target,game){                                     
     var animsName = 'walk'+enemy1.data.list.type;
     enemy1.anims.play(animsName, true)
 
-    game.physics.moveToObject(enemy1, target, - (enemy1.data.list.randomValue));
+    game.physics.moveToObject(enemy1, target, - (enemy1.data.list.randomValue * (enemy1.data.list.speedMul || 1)));
     enemy1.data.list.AttackIsFinish = false
     enemy1.setVelocityY(400);
 
@@ -3340,7 +3403,11 @@ function hitEffects(target){
     var y = target.body ? target.body.center.y : target.y;
 
     target.setTintFill(0xffffff);                                                   // flash blanc
-    setTimeout(function(){ if(target.active){ target.clearTint(); } }, strong ? 90 : 60);
+    setTimeout(function(){
+        if(!target.active){ return; }
+        if(target.data && target.data.list.golden){ target.setTint(GOLDEN_TINT); }   // l'ennemi doré reste doré
+        else { target.clearTint(); }
+    }, strong ? 90 : 60);
 
     if(player.flipX){ hitSparkEmitter.setAngle({ min: 120, max: 240 }); }           // étincelles dans le sens du coup
     else { hitSparkEmitter.setAngle({ min: -60, max: 60 }); }
