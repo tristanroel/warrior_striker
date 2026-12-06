@@ -305,6 +305,7 @@ function create(){
     this.events.on('postupdate', applyBigSwordTexture);
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyBigSwordTexture); }, this);
     buildControlHelpVariants(this);     // aides : version clavier seul et version manette seule
+    buildOpaqueBackground(this);        // fond du menu et du tableau des scores (frame 21 sans transparence)
     this.events.on('postupdate', applyControlHelpDevice);
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyControlHelpDevice); }, this);
 
@@ -4503,7 +4504,7 @@ var boardPhaseStart = null, boardEndReachedAt = null;
 function createScoreBoardUI(scene){
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
     // fond : avant-dernière frame de controlHelp.png (comme le menu des options)
-    scoreBoardBg = scene.add.image(750, 440, 'controlHelp', CONTROL_HELP_PAUSE_FRAME).setScale(1.5).setScrollFactor(0,0).setDepth(5);
+    scoreBoardBg = scene.add.image(750, 440, 'controlHelpBg').setScale(1.5).setScrollFactor(0,0).setDepth(5);
     scoreBoardTitle = scene.add.text(750, 260, '', style('40px', css(PALETTE.gold))).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
     scoreBoardRows = [];
     var poolSize = Math.ceil((BOARD_BOTTOM - BOARD_TOP) / BOARD_ROW_H) + 2;
@@ -4925,7 +4926,21 @@ var pausePadPrev = null;        // état précédent de la manette dans le menu 
 
 var pauseOpen = false;          // évite d'ouvrir / fermer deux fois (deux appuis dans la même frame)
 var CONTROL_HELP_PAUSE_FRAME = 21;  // avant-dernière frame de controlHelp.png (voile sombre) : fond du menu
-var PAUSE_BG_LAYERS = 2;            // voile à 65 % : deux couches pour que le jeu derrière ne gêne pas la lecture
+
+// Texture 'controlHelpBg' : la frame 21 rendue opaque (elle est à 65 % d'opacité dans l'image)
+function buildOpaqueBackground(scene){
+    if(scene.textures.exists('controlHelpBg')){ return; }
+    var img = scene.textures.get('controlHelp').getSourceImage();
+    var W = CONTROL_HELP_W, H = img.height;
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, CONTROL_HELP_PAUSE_FRAME * W, 0, W, H, 0, 0, W, H);
+    var data = ctx.getImageData(0, 0, W, H);
+    for(var i = 3; i < data.data.length; i += 4){ data.data[i] = 255; }
+    ctx.putImageData(data, 0, 0);
+    scene.textures.addImage('controlHelpBg', canvas);
+}
 // En partie, à l'écran d'accueil et sur le tableau des scores (pas pendant la mort ni sur les écrans de fin)
 function canPause(){
     return currentScene && !pauseOpen && !GameOver && !gameIsFinish && endScreen === null &&
@@ -5117,9 +5132,7 @@ function pauseCreate(){
     pauseMessage = '';
     pauseRestartArmed = false;
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
-    for(var layer = 0; layer < PAUSE_BG_LAYERS; layer++){       // fond : avant-dernière frame de controlHelp.png
-        this.add.image(750, 445, 'controlHelp', CONTROL_HELP_PAUSE_FRAME).setScale(3);
-    }
+    this.add.image(750, 445, 'controlHelpBg').setScale(3);     // fond : avant-dernière frame de controlHelp.png, opaque
     pauseTitle = this.add.text(750, 175, 'PAUSE', style('40px')).setOrigin(0.5);
     pauseLabels = []; pauseValues = [];
     for(var i = 0; i < 9; i++){
