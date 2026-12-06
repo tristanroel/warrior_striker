@@ -261,6 +261,10 @@ function create(){
     darkenSpearManTunic(this);          // avant les animations, qui gardent une référence aux frames de la texture
     this.events.on('postupdate', applyGoldenTextures);   // ennemis dorés : texture dorée à chaque frame
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyGoldenTextures); }, this);
+    buildBigSwordTexture(this);         // épée massive (touche 0)
+    bigSword = false;
+    this.events.on('postupdate', applyBigSwordTexture);
+    this.events.once('shutdown', function(){ this.events.off('postupdate', applyBigSwordTexture); }, this);
 
 
     if(localStorage.getItem('score') === null){
@@ -844,7 +848,7 @@ function create(){
         startGameEvent()
     });
 
-    // DEBUG (test) : touche 0 -> téléporte le joueur juste avant l'entrée de l'arène du boss.
+    // DEBUG (test) : touche 9 -> téléporte le joueur juste avant l'entrée de l'arène du boss.
     // Le boss apparaît sur le spawner ItemOne de la tuile (577, 26), seulement si resetBlockCounter >= 5.
     // On met le compteur à 4 : le bloc reset de l'entrée (tuile 563, 24) le fait passer à 5,
     // comme dans une partie normale, puis le boss apparaît quand on avance dans l'arène.
@@ -863,8 +867,11 @@ function create(){
         spawnDetector.body.position.y = player.y - 240;
         console.log('DEBUG : téléportation devant le boss');
     };
-    this.input.keyboard.on('keydown-ZERO', teleportToBoss);
-    this.input.keyboard.on('keydown-NUMPAD_ZERO', teleportToBoss);
+    this.input.keyboard.on('keydown-NINE', teleportToBoss);
+    this.input.keyboard.on('keydown-NUMPAD_NINE', teleportToBoss);
+    // touche 0 : épée massive (activer / désactiver)
+    this.input.keyboard.on('keydown-ZERO', toggleBigSword);
+    this.input.keyboard.on('keydown-NUMPAD_ZERO', toggleBigSword);
 
     // ===============================================================================================
     // ENTRÉES UNIFIÉES CLAVIER + MANETTE
@@ -2100,6 +2107,7 @@ function setAnimListener(sprite, slot, callback){
 // Place la zone de coup du joueur (colideATK) à 'forward' px DEVANT lui (négatif = derrière),
 // selon le sens où il regarde, et 'dy' px plus bas que son centre (négatif = plus haut).
 function placeAttack(forward, dy){
+    if(bigSword){ forward *= BIG_SWORD_HITBOX.reach; }
     colideATK.setX(player.x + (player.flipX ? -forward : forward));
     colideATK.setY(player.y + (dy || 0));
 }
@@ -2973,6 +2981,109 @@ function applyGoldenTextures(){
         var aura = enemy.data.list.aura;                // l'aura suit l'ennemi
         if(aura && aura.active){ aura.setPosition(enemy.x + GOLDEN_AURA_OFFSET.x, enemy.y + GOLDEN_AURA_OFFSET.y); }
     });
+}
+
+// ===============================================================================================
+// ÉPÉE MASSIVE (touche 0) : lame plus longue et plus épaisse, zone de coup plus grande.
+// La texture 'heroBig' est une copie de hero.png où, dans chaque frame, la lame (pixels violets) est
+// étirée depuis la garde (pixels orange) : BIG_SWORD_LENGTH en longueur, BIG_SWORD_THICK en épaisseur.
+var BIG_SWORD_LENGTH = 1.7;
+var BIG_SWORD_THICK = 2.8;
+var BIG_SWORD_HITBOX = { w: 190, h: 150, reach: 1.6 };   // taille de la zone de coup, portée x1.6
+var BIG_SWORD_BLADE = ['9575CD', 'B39DDB'];
+var BIG_SWORD_GUARD = ['FF7043', 'FF5722'];
+var BIG_SWORD_COLORS = { edge: [0x95, 0x75, 0xCD], core: [0xB3, 0x9D, 0xDB], shine: [0xD1, 0xC4, 0xE9] };
+var bigSword = false;
+
+function buildBigSwordTexture(scene){
+    if(scene.textures.exists('heroBig')){ return; }
+    var img = scene.textures.get('hero').getSourceImage();
+    var F = 170, W = img.width, H = img.height;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    var pixels = ctx.getImageData(0, 0, W, H);
+    var src = new Uint8ClampedArray(pixels.data);       // lecture dans l'original, écriture dans pixels
+    var dst = pixels.data;
+    var hex = function(i){ return ((src[i] << 16) | (src[i + 1] << 8) | src[i + 2]).toString(16).toUpperCase().padStart(6, '0'); };
+    var isBlade = function(i){ return src[i + 3] === 255 && BIG_SWORD_BLADE.indexOf(hex(i)) >= 0; };
+    var isGuard = function(i){ return src[i + 3] === 255 && BIG_SWORD_GUARD.indexOf(hex(i)) >= 0; };
+
+    for(var fy = 0; fy + F <= H; fy += F){
+        for(var fx = 0; fx + F <= W; fx += F){
+            var blade = [], guard = [];
+            for(var y = 0; y < F; y++){
+                for(var x = 0; x < F; x++){
+                    var i = ((fy + y) * W + fx + x) * 4;
+                    if(isBlade(i)){ blade.push([x, y]); }
+                    else if(isGuard(i)){ guard.push([x, y]); }
+                }
+            }
+            if(blade.length < 8 || guard.length === 0){ continue; }
+            // axe de la lame : direction principale du nuage de pixels violets
+            var mx = 0, my = 0;
+            blade.forEach(function(p){ mx += p[0]; my += p[1]; });
+            mx /= blade.length; my /= blade.length;
+            var sxx = 0, syy = 0, sxy = 0;
+            blade.forEach(function(p){ var dx = p[0] - mx, dy = p[1] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+            var angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+            var tr = sxx + syy, det = sxx * syy - sxy * sxy;
+            var l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = tr - l1;
+            if(l1 < 6 * Math.max(l2, 0.5)){ continue; }      // pas assez allongé : ce n'est pas une lame
+            var ux = Math.cos(angle), uy = Math.sin(angle);
+            var a0 = Infinity, a1 = -Infinity;
+            blade.forEach(function(p){ var a = (p[0] - mx) * ux + (p[1] - my) * uy; a0 = Math.min(a0, a); a1 = Math.max(a1, a); });
+            // la garde est à l'extrémité la plus proche des pixels orange
+            var gx = 0, gy = 0;
+            guard.forEach(function(p){ gx += p[0]; gy += p[1]; });
+            gx /= guard.length; gy /= guard.length;
+            var e0x = mx + ux * a0, e0y = my + uy * a0, e1x = mx + ux * a1, e1y = my + uy * a1;
+            var d0 = Math.hypot(gx - e0x, gy - e0y), d1 = Math.hypot(gx - e1x, gy - e1y);
+            if(Math.min(d0, d1) > 14){ continue; }            // garde trop loin : lame non reconnue
+            var hx = d0 < d1 ? e0x : e1x, hy = d0 < d1 ? e0y : e1y;
+            if(d0 >= d1){ ux = -ux; uy = -uy; }               // u va de la garde vers la pointe
+            var nx = -uy, ny = ux;
+            // nouvelle lame redessinée le long du même axe : bord sombre, cœur clair, pointe effilée
+            var len = (a1 - a0 + 1) * BIG_SWORD_LENGTH;
+            var half = 1.5 * BIG_SWORD_THICK;
+            for(var y2 = 0; y2 < F; y2++){
+                for(var x2 = 0; x2 < F; x2++){
+                    var qa = (x2 - hx) * ux + (y2 - hy) * uy;
+                    if(qa < 0 || qa > len){ continue; }
+                    var qb = Math.abs((x2 - hx) * nx + (y2 - hy) * ny);
+                    var w = Math.min(half, (len - qa) * 0.8 + 0.5);    // pointe
+                    if(qb > w){ continue; }
+                    var c = (qb > w - 1.2) ? BIG_SWORD_COLORS.edge : (qb < 0.7 ? BIG_SWORD_COLORS.shine : BIG_SWORD_COLORS.core);
+                    var di = ((fy + y2) * W + fx + x2) * 4;
+                    dst[di] = c[0]; dst[di + 1] = c[1]; dst[di + 2] = c[2]; dst[di + 3] = 255;
+                }
+            }
+        }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    scene.textures.addSpriteSheet('heroBig', canvas, { frameWidth: F, frameHeight: F });
+}
+
+// Les animations du joueur utilisent 'hero' : avec l'épée massive, il reprend la même frame dans 'heroBig'
+function applyBigSwordTexture(){
+    if(!bigSword || !player || !player.active){ return; }
+    if(player.texture.key === 'hero'){ player.setTexture('heroBig', player.frame.name); }
+}
+
+function toggleBigSword(){
+    bigSword = !bigSword;
+    if(bigSword){
+        colideATK.setSize(BIG_SWORD_HITBOX.w, BIG_SWORD_HITBOX.h);
+        colideATK.body.setSize(BIG_SWORD_HITBOX.w, BIG_SWORD_HITBOX.h);
+        runInvalid = true;                                  // course non valable pour le TIME ATTACK
+        chronoText.setColor(css(PALETTE.red));
+    }else{
+        colideATK.setSize(100, 100);
+        colideATK.body.setSize(100, 100);
+        if(player.texture.key === 'heroBig'){ player.setTexture('hero', player.frame.name); }
+    }
 }
 
 // Transforme un ennemi en ennemi doré : texture dorée, paillettes, plus rapide et plus résistant
