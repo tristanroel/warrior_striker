@@ -45,6 +45,7 @@ var DASH_MOVE_MS = 250;     // course à pleine vitesse dès le départ (frames 
 var DASH_TOTAL_MS = 312;    // glissade qui ralentit jusqu'à l'arrêt (frame 92)
 var DASH_SPEED = 2.5;       // × la vitesse de marche (distance ≈ 76 px × DASH_SPEED)
 var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
+var DASH_ATTACK_STATE = 41; // attaque en dash : J pendant le dash
 
 
 // MANETTE
@@ -808,6 +809,7 @@ function create(){
     //   Shield Tackle  : bas, côté, garde                2 barres
     //   Spinning Slash : attaque + garde, ou garde + attaque, en moins de 100 ms   2 barres
     //   Dash           : même côté 2 fois en moins de 250 ms (au sol)              gratuit
+    //                    + attaque pendant le dash : attaque en dash (2 coups)    gratuit
     // Clavier : Q gauche, D droite, S bas, Z haut, J attaque, I garde
     // Manette : croix ou stick gauche, X/Carré attaque, Y/Triangle garde, A/Croix saut, B/Rond potion
     // ===============================================================================================
@@ -1082,6 +1084,11 @@ function create(){
         key: 'dash',
         frames: this.anims.generateFrameNumbers('hero',{frames: [101, 101, 101, 136, 92]}),
         frameRate: 16,                                          // 62,5 ms par frame
+    });
+    this.anims.create({                                         // attaque en dash : coup bas (56), saut (45), coup vertical (46-47)
+        key: 'dashAttack',
+        frames: this.anims.generateFrameNumbers('hero',{frames: [56, 57, 58, 45, 46, 47, 48, 49, 50, 51]}),
+        frameRate: 18,
     });
     this.anims.create({
         key: 'specialAirSlash',
@@ -1865,6 +1872,9 @@ function update(time, delta){
         if(counterMovePlayer === DASH_STATE){                                                               //dash
             updateDash();                                       // après le bloc ci-dessus, qui remet la vitesse à 0
         }
+        else if(counterMovePlayer === DASH_ATTACK_STATE){                                                   //attaque en dash
+            updateDashAttack();
+        }
 
         if(dirJustDown('UP') || gamepadJump === true){                                              //jump 
             if(counterMovePlayer === 0){
@@ -1910,6 +1920,10 @@ function update(time, delta){
             // (avant : counterMovePlayer prenait +1, ce qui décalait l'état de l'attaque spéciale,
             // et un 3e coup de chaîne pouvait remplacer l'attaque spéciale déjà payée)
             gamepadAttack = false;
+        }
+        else if(attackPressed && counterMovePlayer === DASH_STATE){                                             //attaque en dash
+            gamepadAttack = false;
+            if(!playerIsDead()){ dashAttack(); }
         }
         else if(attackPressed){                                                                                 //attack
             gamepadAttack = false;
@@ -2133,7 +2147,48 @@ function updateDash(){
     }
 }
 
-function jumpAction(){                                                                                     // Jump
+// ATTAQUE EN DASH (J pendant le dash) : frames 56, 57, 58, 45, 46, 47, 48, 49, 50, 51
+// 2 coups : coup bas vers l'avant (frame 56) puis grand coup vertical (frame 46). L'élan du dash continue
+// sur les premières frames puis s'arrête.
+function dashAttack(){
+    counterMovePlayer = DASH_ATTACK_STATE;
+    attackinground = true;
+    rageValue = 1;
+    player.anims.play('dashAttack', true);
+    swordAir.play();
+    player.data.list.Eject = 0;
+    placeAttack(50);                                    // coup bas (56) : 1re frame ('animationupdate' ne la signale pas)
+
+    setAnimListener(player, 'dashAttack', ()=>{
+        if(player.anims.currentAnim.key !== 'dashAttack'){ return; }
+        var index = player.anims.currentFrame.index;
+        if(index === 2){ colideATK.setX(0); }
+        if(index === 5){ player.data.list.Eject = 2; placeAttack(50); swordAir.play(); }   // coup vertical (46)
+        if(index === 7){ colideATK.setX(0); player.data.list.Eject = 0; }
+        if(index === 10){                                                         // fin
+            counterMovePlayer = 0;
+            attackinground = false;
+            canShoryu = true;
+        }
+    });
+}
+
+// Vitesse pendant l'attaque en dash (appelée chaque frame, après le bloc qui remet la vitesse à 0)
+function updateDashAttack(){
+    if(player.anims.currentAnim === null || player.anims.currentAnim.key !== 'dashAttack' || (!player.anims.isPlaying && !player.anims.isPaused)){
+        counterMovePlayer = 0;                          // animation interrompue : le joueur reprend la main
+        attackinground = false;
+        colideATK.setX(0);
+        return;
+    }
+    var index = player.anims.currentFrame.index;
+    var factor = 0;
+    if(index <= 3){ factor = 0.8; }                     // l'élan du dash continue (coup bas)
+    else if(index === 4){ factor = 0.4; }               // petit saut
+    player.setVelocityX((player.flipX ? -1 : 1) * playerVelocityX * DASH_SPEED * factor);
+}
+
+function jumpAction(){                                                                                    // Jump
     if(playerInGround === true){ 
         player.anims.play('jump', true);
         gamepadJump = false
