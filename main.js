@@ -250,6 +250,7 @@ function create(){
     buildGoldenEnemyTexture(this);      // depuis enemy.png d'origine (le lancier doré garde sa tunique claire)
     darkenSpearManTunic(this);          // avant les animations, qui gardent une référence aux frames de la texture
     this.events.on('postupdate', applyGoldenTextures);   // ennemis dorés : texture dorée à chaque frame
+    this.events.once('shutdown', function(){ this.events.off('postupdate', applyGoldenTextures); }, this);
 
 
     if(localStorage.getItem('score') === null){
@@ -2923,6 +2924,7 @@ function buildGoldenEnemyTexture(scene){
 // Les animations des ennemis utilisent la texture 'enemy' : à chaque frame, après la mise à jour des
 // animations et avant l'affichage, l'ennemi doré reprend la même frame dans la texture dorée.
 function applyGoldenTextures(){
+    if(!hittableObject || !hittableObject.children){ return; }    // groupe détruit (redémarrage de la scène)
     hittableObject.getChildren().forEach(function(enemy){
         if(enemy.data && enemy.data.list.golden && enemy.texture.key === 'enemy'){
             enemy.setTexture('enemyGolden', enemy.frame.name);
