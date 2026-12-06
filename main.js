@@ -813,6 +813,10 @@ function create(){
 
         this.physics.add.collider(DieTile, player, function(plyr, die){
             plyr.data.list.health = 0;
+            if(!plyr.data.list.drowned){                    // tombé dans l'eau : il y reste, sans être projeté
+                plyr.setData('drowned', true);
+                plyr.setVelocity(0, 0);
+            }
 
             counterMovePlayer = 28;
 
@@ -2736,6 +2740,11 @@ function KnockBack(){                                                           
     var nameAction = 'knockBack';
     setAnimListener(player, 'knockBack', ()=>{
         if(nameAction === player.anims.currentAnim.key){
+            if(player.data.list.drowned){                   // mort dans l'eau : pas de recul ni d'envol
+                player.setVelocityX(0);
+                player.setGravity(0, 0);
+                return;
+            }
             if(player.anims.currentFrame.index <=5){
                 if(player.flipX === true){
                     player.setVelocityX(400)
@@ -3170,8 +3179,8 @@ function applyBigSwordTexture(){
 // recalés sur la position de la tête de chaque frame.
 var BIG_STANCE_MAIL = ['505050', '757575', '616161', '646464', '747474'];   // cotte de mailles (tunique)
 var BIG_STANCE_TROUSERS = ['EEEEEE', 'BDBDBD', 'E0E0E0', 'FFFFFF', '9E9E9E'];
-var BIG_STANCE_THIGH = 20;              // hauteur (px) au-dessus du bas de la tunique où l'on garde le pantalon
-var BIG_STANCE_THIGH_FRAMES = [12, 13]; // frames de saut, où une cuisse est levée
+var BIG_STANCE_JUMP_FRAMES = [12, 13];  // saut : tout le bas du corps (sous la ceinture) vient du sprite de base
+var BIG_STANCE_BUCKLE = 'FF9800';       // boucle de ceinture
 var BIG_STANCE_LAST_FRAME = 13;         // frames 4 à 11 : marche ; 12 et 13 : saut
 var BIG_STANCE_POSE_FRAME = 2;          // la frame de heroBigIdle qui sert de modèle
 var BIG_STANCE_SWORD = ['54575D', '9AACB6', '83808A', 'B24B56', '794F4A'];
@@ -3202,6 +3211,24 @@ function buildBigSwordStance(scene){
         return last;
     };
     var poseHem = hemOf(pose);
+    // bas de la ceinture : 2 lignes sous le haut de la boucle
+    var beltOf = function(d){
+        for(var y = 0; y < F; y++){
+            for(var x = 40; x < 130; x++){
+                var i = (y * F + x) * 4;
+                if(d[i + 3] === 255 && hexAt(d, i) === BIG_STANCE_BUCKLE){ return y + 2; }
+            }
+        }
+        return poseHem;
+    };
+    var poseBelt = beltOf(pose);
+    // saut : sous la ceinture, la pose ne garde que l'épée, la main et le bouclier (ni tunique ni jambes)
+    var poseUpperJump = function(x, y){
+        if(!poseUpper(x, y)){ return false; }
+        if(y <= poseBelt){ return true; }
+        var h = hexAt(pose, (y * F + x) * 4);
+        return BIG_STANCE_SWORD.indexOf(h) >= 0 || (BIG_STANCE_MAIL.indexOf(h) < 0 && BIG_STANCE_TROUSERS.indexOf(h) < 0);
+    };
     var poseUpper = function(x, y){                     // buste (sans le haut des jambes) et épée de la pose
         if(x < 0 || y < 0 || x >= F || y >= F){ return false; }
         var i = (y * F + x) * 4;
@@ -3236,9 +3263,11 @@ function buildBigSwordStance(scene){
         var out = ctx.createImageData(F, F);
         var o = out.data;
         var copy = function(di, s, si){ o[di] = s[si]; o[di + 1] = s[si + 1]; o[di + 2] = s[si + 2]; o[di + 3] = s[si + 3]; };
-        // jambes de la frame : sous le bas de sa tunique, ou sous celui de la pose recalée s'il est plus haut
-        var walkHem = hemOf(walk);
-        var legsFrom = Math.min(walkHem, poseHem + best.dy) + 1;
+        // jambes de la frame : sous le bas de sa tunique, ou sous celui de la pose recalée s'il est plus haut ;
+        // en saut, tout le bas du corps sous la ceinture (jupe de la tunique comprise), pour garder le pli des jambes
+        var jump = BIG_STANCE_JUMP_FRAMES.indexOf(f) >= 0;
+        var legsFrom = jump ? Math.min(beltOf(walk), poseBelt + best.dy) + 1
+                            : Math.min(hemOf(walk), poseHem + best.dy) + 1;
         for(var y2 = Math.max(0, legsFrom); y2 < F; y2++){
             for(var x2 = 0; x2 < F; x2++){
                 var wi2 = (y2 * F + x2) * 4;
@@ -3250,18 +3279,17 @@ function buildBigSwordStance(scene){
         for(var y3 = 0; y3 < F; y3++){                                 // buste et épée de la pose, recalés
             for(var x3 = 0; x3 < F; x3++){
                 var px = x3 - best.dx, py = y3 - best.dy;
-                if(!poseUpper(px, py)){ continue; }
+                if(!(jump ? poseUpperJump(px, py) : poseUpper(px, py))){ continue; }
                 copy((y3 * F + x3) * 4, pose, (py * F + px) * 4);
             }
         }
-        // saut : la cuisse levée (pantalon au-dessus du bas de la tunique) passe devant le bouclier de la pose,
-        // mais reste sous la tunique
-        if(BIG_STANCE_THIGH_FRAMES.indexOf(f) >= 0){
-            for(var ty = Math.max(0, walkHem - BIG_STANCE_THIGH); ty < legsFrom; ty++){
+        // saut : les jambes (pantalon) passent devant le bouclier de la pose, mais derrière l'épée
+        if(jump){
+            for(var ty = Math.max(0, legsFrom); ty < F; ty++){
                 for(var tx = 0; tx < F; tx++){
                     var ti = (ty * F + tx) * 4;
                     if(walk[ti + 3] === 0 || BIG_STANCE_TROUSERS.indexOf(hexAt(walk, ti)) < 0){ continue; }
-                    if(o[ti + 3] !== 0 && BIG_STANCE_MAIL.indexOf(hexAt(o, ti)) >= 0){ continue; }
+                    if(o[ti + 3] !== 0 && BIG_STANCE_SWORD.indexOf(hexAt(o, ti)) >= 0){ continue; }
                     copy(ti, walk, ti);
                 }
             }
