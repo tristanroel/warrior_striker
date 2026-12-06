@@ -4481,9 +4481,8 @@ function timeQualifies(){
 // Laisser SUPABASE_URL ou SUPABASE_ANON_KEY vide = jeu hors ligne (tableau local, marqué LOCAL SCORES).
 // N'utiliser QUE la clé publique 'anon' : jamais la clé 'service_role'.
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-var SUPABASE_URL = '';              // ex. 'https://abcdefghijklmnop.supabase.co'
-var SUPABASE_ANON_KEY = '';         // clé 'anon' / 'publishable' du projet
-var ONLINE_TIMEOUT_MS = 6000;
+var SUPABASE_URL = 'https://nhlwarrmofkfrrxbmaix.supabase.co';   // racine du projet, sans /rest/v1
+var SUPABASE_ANON_KEY = 'sb_publishable_cpkScvrEKQnyylXU1lwJcw_59Mi8mz7';         // clé 'publishable' du projet
 var onlineBoards = { score: null, time: null };   // dernière liste reçue par catégorie
 var onlineFailed = { score: false, time: false }; // le dernier chargement a échoué
 var onlinePending = null;           // Promise de l'envoi en cours (le chargement l'attend)
