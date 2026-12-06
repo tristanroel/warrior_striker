@@ -44,7 +44,7 @@ var DASH_STATE = 40;        // valeur de counterMovePlayer pendant le dash
 var DASH_WINDUP_MS = 187;   // élan sur place (frame 102 ×3)
 var DASH_MOVE_MS = 250;     // course à pleine vitesse (frame 136)
 var DASH_TOTAL_MS = 312;    // glissade qui ralentit jusqu'à l'arrêt (frame 92)
-var DASH_SPEED = 3;         // × la vitesse de marche
+var DASH_SPEED = 6;         // × la vitesse de marche (distance ≈ 25 px × DASH_SPEED)
 var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
 
 
