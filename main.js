@@ -1054,7 +1054,7 @@ function create(){
         inputDevice = 'keyboard';                                   // les aides affichent les touches du clavier
         if(event.repeat){ return; }                                 // touche maintenue : la répétition auto ne compte pas
         if(event.keyCode === PAUSE_KEY){
-            if(endScreen === 'flagSelect'){ handleMenuInput('GUARD'); return; }     // choix du pays : Échap = retour au nom
+            if(endScreen === 'flagSelect' || endScreen === 'confirmEntry'){ handleMenuInput('GUARD'); return; }   // Échap = étape précédente
             openPause();
             return;
         }
@@ -1087,7 +1087,7 @@ function create(){
             else { gamepadAttack = true; }
         }
         if(index === PAD.B){
-            if(endScreen === 'flagSelect'){ handleMenuInput('GUARD'); return; }      // choix du pays : B = retour au nom
+            if(endScreen === 'flagSelect' || endScreen === 'confirmEntry'){ handleMenuInput('GUARD'); return; }   // B = étape précédente
             drinkPotion();                                                            // potion
         }
 
@@ -1989,7 +1989,7 @@ function update(time, delta){
                 if(endScreen === 'tally'){
                     updateTally(time);                                        // puis openEndScreen()
                 }
-                if(endScreen === 'nameEntry' || endScreen === 'flagSelect' || (endScreen === 'waitRestart' && nameSlots.length > 0)){
+                if(endScreen === 'nameEntry' || endScreen === 'flagSelect' || endScreen === 'confirmEntry' || (endScreen === 'waitRestart' && nameSlots.length > 0)){
                     controlHelp.setFrame(gameIsFinish ? 20 : 14);           // 14 : NEW RECORD + cases du nom
                 }else{
                     controlHelp.setFrame(gameIsFinish ? 20 : 15);
@@ -4635,6 +4635,10 @@ function flagHint(){
     var back = inputDevice === 'gamepad' ? 'Y / B' : hintGuard() + ' / ESC';
     return 'LEFT/RIGHT : COUNTRY\n' + hintAttack() + ' : OK\n' + back + ' : BACK TO NAME';
 }
+function confirmHint(){
+    var back = inputDevice === 'gamepad' ? 'Y / B' : hintGuard() + ' / ESC';
+    return 'SAVE YOUR SCORE ?\n' + hintAttack() + ' : CONFIRM\n' + back + ' : BACK';
+}
 
 // DÉCOMPTE DE FIN (façon arcade) : les pièces passent une à une dans le score, avec le son des pièces.
 // Un appui sur attaque termine le décompte d'un coup.
@@ -4717,6 +4721,14 @@ function startFlagSelect(){
     nameHintText.setText(flagHint()).setY(505);
 }
 
+// Pays choisi -> confirmation avant d'enregistrer (nom et drapeau fixes)
+function startConfirmEntry(){
+    endScreen = 'confirmEntry';
+    menuLockUntil = performance.now() + STEP_LOCK_MS;
+    nameFlag.setFrame(flagIndex).setVisible(true).setAlpha(1);
+    nameHintText.setText(confirmHint()).setY(505);
+}
+
 function finishNameEntry(){
     var name = nameSlots.join('');
     localStorage.setItem('name', name);
@@ -4764,8 +4776,13 @@ function handleMenuInput(action){
             nameHintText.setText(nameHint()).setY(462);
             return true;
         }
-        else if(action === 'ATTACK'){ finishNameEntry(); return true; }
+        else if(action === 'ATTACK'){ startConfirmEntry(); return true; }
         nameFlag.setFrame(flagIndex);
+        return true;
+    }
+    if(endScreen === 'confirmEntry'){
+        if(action === 'ATTACK'){ finishNameEntry(); }           // enregistre le score
+        else if(action === 'GUARD'){ startFlagSelect(); }       // retour au choix du pays
         return true;
     }
     if(endScreen === 'waitRestart'){
