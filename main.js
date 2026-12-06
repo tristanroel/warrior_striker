@@ -3236,6 +3236,7 @@ function startGameEvent(){
     spawnDetector.body.position.x = player.x - 390
     spawnDetector.body.position.y = player.y - 240
     startGame = false;
+    text.setVisible(false);                             // la ligne du bas (version / manette) reste sur l'accueil
     rageCloud.anims.play('rage',true);
     soundVolume = 1;
     themeSong.play();
