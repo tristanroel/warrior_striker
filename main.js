@@ -3194,13 +3194,28 @@ function addPlantedSword(scene, groundLayer){
     return scene.add.image(PLANTED_SWORD_X, groundY + PLANTED_SWORD_SINK, 'bigSwordPlanted').setOrigin(0.5, 1).setScale(2);
 }
 
+// Zone occupée au sol par un sprite d'épée plantée (sans l'effet de rebond, qui étire l'image)
+function plantedSwordZone(textureKey){
+    var src = plantedSword.scene.textures.get(textureKey).getSourceImage();
+    var w = src.width * 2, h = src.height * 2;
+    return new Phaser.Geom.Rectangle(plantedSword.x - w / 2, plantedSword.y - h, w, h);
+}
+
 // Quand le joueur passe sur l'épée plantée, il échange son épée avec elle : il prend celle du sol et plante
-// la sienne à la place. L'échange se fait à l'entrée seulement : il faut ressortir pour échanger à nouveau.
+// la sienne à la place. Après un échange, le joueur doit être sorti entièrement des deux sprites d'épée
+// (le plus grand des deux) avant de pouvoir la toucher à nouveau.
 function checkPlantedSword(scene){
     if(!plantedSword || !player || !player.active){ return; }
     if(startGame === true || playerIsDead()){ return; }
-    var over = Phaser.Geom.Intersects.RectangleToRectangle(player.body.getBounds({}), plantedSword.getBounds());
-    if(over && !playerOnPlantedSword){
+    var body = player.body.getBounds({});
+    if(playerOnPlantedSword){
+        var still = Phaser.Geom.Intersects.RectangleToRectangle(body, plantedSwordZone('bigSwordPlanted'))
+                 || Phaser.Geom.Intersects.RectangleToRectangle(body, plantedSwordZone('swordPlanted'));
+        if(!still){ playerOnPlantedSword = false; }
+        return;
+    }
+    if(Phaser.Geom.Intersects.RectangleToRectangle(body, plantedSwordZone(plantedSword.texture.key))){
+        playerOnPlantedSword = true;
         var takesBig = plantedSword.texture.key === 'bigSwordPlanted';
         setBigSword(takesBig);
         plantedSword.setTexture(takesBig ? 'swordPlanted' : 'bigSwordPlanted');
@@ -3208,7 +3223,6 @@ function checkPlantedSword(scene){
         scene.tweens.add({ targets: plantedSword, scaleY: { from: 2.3, to: 2 }, duration: 220, ease: 'Back.easeOut' });
         scene.tweens.add({ targets: player, alpha: { from: 0.4, to: 1 }, duration: 200 });
     }
-    playerOnPlantedSword = over;
 }
 
 // Les animations du joueur utilisent 'hero' : avec l'épée massive, il reprend la même frame dans 'heroBig'
