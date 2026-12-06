@@ -2995,6 +2995,7 @@ function applyGoldenTextures(){
 var BIG_SWORD_LENGTH = 1.7;
 var BIG_SWORD_HALF_WIDTH = 4.5;
 var BIG_SWORD_HITBOX = { w: 190, h: 150, reach: 1.6 };   // taille de la zone de coup, portée x1.6
+var BIG_SWORD_DAMAGE = 2;               // dégâts par coup (1 avec l'épée normale)
 var BIG_SWORD_BLADE = ['9575CD', 'B39DDB'];
 var BIG_SWORD_GUARD = ['FF7043', 'FF5722'];
 var BIG_SWORD_COLORS = {                                // couleurs de heroBigIdle.png
@@ -3168,7 +3169,9 @@ function applyBigSwordTexture(){
 // jambes (sous le bas de la tunique) et à laquelle on met le buste et l'épée de la pose heroBigIdle,
 // recalés sur la position de la tête de chaque frame.
 var BIG_STANCE_MAIL = ['505050', '757575', '616161', '646464', '747474'];   // cotte de mailles (tunique)
-var BIG_STANCE_TROUSERS = ['EEEEEE', 'BDBDBD', 'E0E0E0', 'FFFFFF'];
+var BIG_STANCE_TROUSERS = ['EEEEEE', 'BDBDBD', 'E0E0E0', 'FFFFFF', '9E9E9E'];
+var BIG_STANCE_THIGH = 20;              // hauteur (px) au-dessus du bas de la tunique où l'on garde le pantalon
+var BIG_STANCE_THIGH_FRAMES = [12, 13]; // frames de saut, où une cuisse est levée
 var BIG_STANCE_LAST_FRAME = 13;         // frames 4 à 11 : marche ; 12 et 13 : saut
 var BIG_STANCE_POSE_FRAME = 2;          // la frame de heroBigIdle qui sert de modèle
 var BIG_STANCE_SWORD = ['54575D', '9AACB6', '83808A', 'B24B56', '794F4A'];
@@ -3234,7 +3237,8 @@ function buildBigSwordStance(scene){
         var o = out.data;
         var copy = function(di, s, si){ o[di] = s[si]; o[di + 1] = s[si + 1]; o[di + 2] = s[si + 2]; o[di + 3] = s[si + 3]; };
         // jambes de la frame : sous le bas de sa tunique, ou sous celui de la pose recalée s'il est plus haut
-        var legsFrom = Math.min(hemOf(walk), poseHem + best.dy) + 1;
+        var walkHem = hemOf(walk);
+        var legsFrom = Math.min(walkHem, poseHem + best.dy) + 1;
         for(var y2 = Math.max(0, legsFrom); y2 < F; y2++){
             for(var x2 = 0; x2 < F; x2++){
                 var wi2 = (y2 * F + x2) * 4;
@@ -3248,6 +3252,18 @@ function buildBigSwordStance(scene){
                 var px = x3 - best.dx, py = y3 - best.dy;
                 if(!poseUpper(px, py)){ continue; }
                 copy((y3 * F + x3) * 4, pose, (py * F + px) * 4);
+            }
+        }
+        // saut : la cuisse levée (pantalon au-dessus du bas de la tunique) passe devant le bouclier de la pose,
+        // mais reste sous la tunique
+        if(BIG_STANCE_THIGH_FRAMES.indexOf(f) >= 0){
+            for(var ty = Math.max(0, walkHem - BIG_STANCE_THIGH); ty < legsFrom; ty++){
+                for(var tx = 0; tx < F; tx++){
+                    var ti = (ty * F + tx) * 4;
+                    if(walk[ti + 3] === 0 || BIG_STANCE_TROUSERS.indexOf(hexAt(walk, ti)) < 0){ continue; }
+                    if(o[ti + 3] !== 0 && BIG_STANCE_MAIL.indexOf(hexAt(o, ti)) >= 0){ continue; }
+                    copy(ti, walk, ti);
+                }
             }
         }
         ctx.putImageData(out, f * F, 0);
@@ -3869,7 +3885,9 @@ function collisionAtkEnemies(htblObjct,atk){
     slashAtk.anims.play('slashed', true)
     slashAtk.rotation = Phaser.Math.Between(0,2);
 
-    htblObjct.data.list.health = htblObjct.data.list.health - 1;
+    // épée massive : dégâts doublés (pas sur les caisses, qui se fissurent en 2 étapes)
+    var damage = (bigSword && htblObjct.data.list.type != 'box') ? BIG_SWORD_DAMAGE : 1;
+    htblObjct.data.list.health = htblObjct.data.list.health - damage;
     hitEffects(htblObjct);
 
     if(htblObjct.data.list.type != 'box'){
