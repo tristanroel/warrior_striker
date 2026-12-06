@@ -11,11 +11,10 @@ var configuration = {
        mode : Phaser.Scale.FIT,
        autoCenter: true,
     },
-    scene:{
-        preload : preload,
-        create : create,
-        update : update
-    },
+    scene:[
+        { key: 'game',  preload: preload, create: create, update: update },
+        { key: 'pause', create: pauseCreate, update: pauseUpdate }        // menu pause (Échap / Start), par-dessus le jeu
+    ],
     physics :{
         default : 'arcade',
         arcade :{
@@ -358,6 +357,7 @@ function create(){
     swordImpact = this.sound.add('swordImpact',{volume: 0.04});
     swordImpact2 = this.sound.add('swordImpact2',{volume: 0.016});
     swordAir = this.sound.add('air',{volume: 0.4});
+    applyAudioSettings();               // musique / effets coupés dans le menu pause
     themeSong.loop = true ;
     gameoverSong.stop();
 
@@ -871,30 +871,10 @@ function create(){
     // Directions : ZQSD (AZERTY), WASD (QWERTY : mêmes touches physiques) et flèches du clavier
     var KC = Phaser.Input.Keyboard.KeyCodes;
     var kb = this.input.keyboard;
-    dirKeys = {
-        LEFT:  [kb.addKey(KC.Q), kb.addKey(KC.A), kb.addKey(KC.LEFT)],
-        RIGHT: [kb.addKey(KC.D), kb.addKey(KC.RIGHT)],
-        UP:    [kb.addKey(KC.Z), kb.addKey(KC.W), kb.addKey(KC.UP)],
-        DOWN:  [kb.addKey(KC.S), kb.addKey(KC.DOWN)],
-    };
-
-    touchesAttack = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J); //attack
+    // Touches configurables (menu pause > CONTROLS) : voir keyBindings / applyKeyBindings
+    touchesAttack = null;
+    applyKeyBindings();
     touchesAttack.enabled = false;
-    touchesGuard = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I); //Guard
-
-
-
-
-    this.input.keyboard.on('keydown-K', function (event) {
-        if(player.data.list.Potion === true){
-            player.data.list.Potion = false;
-            player.data.list.health = 10;
-            itembar.setFrame(11);
-        } 
-    });
-    this.input.keyboard.on('keydown-J', function (event) {
-        startGameEvent()
-    });
 
     // DEBUG (test) : téléportations. resetBlockCounter et goldenMarksPassed prennent la valeur qu'ils ont
     // à cet endroit dans une partie normale, pour que la suite du niveau se déroule de la même façon.
@@ -1057,23 +1037,19 @@ function create(){
         return triggerSpecial(name);
     };
 
-    // CLAVIER
-    var KEY_ACTIONS = {
-        81: 'LEFT', 65: 'LEFT', 37: 'LEFT',             // Q (AZERTY), A (QWERTY), flèche
-        68: 'RIGHT', 39: 'RIGHT',                       // D, flèche
-        90: 'UP', 87: 'UP', 38: 'UP',                   // Z (AZERTY), W (QWERTY), flèche
-        83: 'DOWN', 40: 'DOWN',                         // S, flèche
-        74: 'ATTACK', 73: 'GUARD'                       // J, I
-    };
+    // CLAVIER (touches de keyBindings, configurables dans le menu pause)
     this.input.keyboard.on('keydown', function(event){
         inputDevice = 'keyboard';                                   // les aides affichent les touches du clavier
         if(event.repeat){ return; }                                 // touche maintenue : la répétition auto ne compte pas
-        var action = KEY_ACTIONS[event.keyCode];
+        if(event.keyCode === PAUSE_KEY){ openPause(); return; }
+        var action = keyActionFor(event.keyCode);
+        if(action === 'POTION'){ drinkPotion(); return; }
         if(action !== undefined){ pushInput(action); }
+        if(action === 'ATTACK'){ startGameEvent(); }                // tableau des scores / écran titre
     });
 
     // MANETTE (numéros des boutons dans la disposition standard)
-    var PAD = { A: 0, B: 1, X: 2, Y: 3, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+    var PAD = { A: 0, B: 1, X: 2, Y: 3, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
     var PAD_ACTIONS = { 2: 'ATTACK', 3: 'GUARD', 12: 'UP', 13: 'DOWN', 14: 'LEFT', 15: 'RIGHT' };
 
     gamepadAttack = false;
@@ -1085,6 +1061,7 @@ function create(){
         inputDevice = 'gamepad';                                    // les aides affichent les boutons de la manette
         text.setText('Playing with : ' + pad.id);
         var index = button.index;
+        if(index === PAD.START){ openPause(); return; }
 
         if(index === PAD.A && playerInGround === true && counterMovePlayer === 0){   // saut
             gamepadJump = true;
@@ -1093,11 +1070,7 @@ function create(){
             if(startGame){ startGameEvent(); }                                        // tableau des scores / écran titre
             else { gamepadAttack = true; }
         }
-        if(index === PAD.B && player.data.list.Potion === true){                     // potion
-            player.data.list.Potion = false;
-            player.data.list.health = 10;
-            itembar.setFrame(11);
-        }
+        if(index === PAD.B){ drinkPotion(); }                                         // potion
 
         var action = PAD_ACTIONS[index];
         if(action !== undefined){ pushInput(action); }
@@ -4657,3 +4630,305 @@ function restartGame(){
     counterMovePlayer = 0;
 }
 
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// TOUCHES CONFIGURABLES (localStorage 'keyBindings' : { action: [keyCodes] })
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Par défaut : ZQSD (AZERTY) et WASD (QWERTY), J attaque, I garde, K potion. Les flèches restent toujours
+// actives pour les directions (sauf si une flèche a été donnée à une autre action).
+var KEY_ACTION_LIST = ['LEFT', 'RIGHT', 'UP', 'DOWN', 'ATTACK', 'GUARD', 'POTION'];
+var KEY_ACTION_LABELS = { LEFT: 'MOVE LEFT', RIGHT: 'MOVE RIGHT', UP: 'JUMP / UP', DOWN: 'DOWN',
+                          ATTACK: 'ATTACK', GUARD: 'GUARD', POTION: 'POTION' };
+var DEFAULT_KEY_BINDINGS = { LEFT: [81, 65], RIGHT: [68], UP: [90, 87], DOWN: [83], ATTACK: [74], GUARD: [73], POTION: [75] };
+var ARROW_KEYS = { LEFT: 37, RIGHT: 39, UP: 38, DOWN: 40 };
+var PAUSE_KEY = 27;                                         // Échap
+var RESERVED_KEYS = [27, 48, 56, 57, 96, 104, 105];         // Échap, et touches de debug 0 / 8 / 9 (+ pavé numérique)
+var keyBindings = loadKeyBindings();
+
+function copyBindings(src){
+    var out = {};
+    KEY_ACTION_LIST.forEach(function(a){ out[a] = src[a].slice(); });
+    return out;
+}
+function loadKeyBindings(){
+    try{
+        var data = JSON.parse(localStorage.getItem('keyBindings'));
+        var ok = data && KEY_ACTION_LIST.every(function(a){
+            return Array.isArray(data[a]) && data[a].length > 0 && data[a].every(function(c){ return typeof c === 'number'; });
+        });
+        if(ok){ return copyBindings(data); }
+    }catch(e){}
+    return copyBindings(DEFAULT_KEY_BINDINGS);
+}
+function saveKeyBindings(){ localStorage.setItem('keyBindings', JSON.stringify(keyBindings)); }
+
+// Action d'une touche (undefined si aucune) : les touches choisies d'abord, puis les flèches
+function keyActionFor(code){
+    for(var i = 0; i < KEY_ACTION_LIST.length; i++){
+        if(keyBindings[KEY_ACTION_LIST[i]].indexOf(code) >= 0){ return KEY_ACTION_LIST[i]; }
+    }
+    for(var dir in ARROW_KEYS){ if(ARROW_KEYS[dir] === code){ return dir; } }
+    return undefined;
+}
+
+// Donne la touche 'code' à 'action'. Si elle servait à une autre action, celle-ci la perd ; si elle n'a
+// plus de touche, elle récupère l'ancienne touche de 'action' (échange).
+function setKeyBinding(action, code){
+    var old = keyBindings[action].slice();
+    KEY_ACTION_LIST.forEach(function(other){
+        if(other === action){ return; }
+        var i = keyBindings[other].indexOf(code);
+        if(i >= 0){
+            keyBindings[other].splice(i, 1);
+            if(keyBindings[other].length === 0){ keyBindings[other] = [old[0]]; }
+        }
+    });
+    keyBindings[action] = [code];
+    saveKeyBindings();
+    applyKeyBindings();
+}
+function resetKeyBindings(){
+    keyBindings = copyBindings(DEFAULT_KEY_BINDINGS);
+    saveKeyBindings();
+    applyKeyBindings();
+}
+
+// Recrée les objets Key de la scène de jeu (directions, attaque, garde) à partir de keyBindings
+function applyKeyBindings(){
+    if(!currentScene || !currentScene.input || !currentScene.input.keyboard){ return; }
+    var kb = currentScene.input.keyboard;
+    var attackEnabled = touchesAttack ? touchesAttack.enabled : false;
+    var all = [];
+    dirKeys = {};
+    ['LEFT', 'RIGHT', 'UP', 'DOWN'].forEach(function(dir){
+        var codes = keyBindings[dir].slice();
+        if(keyActionFor(ARROW_KEYS[dir]) === dir){ codes.push(ARROW_KEYS[dir]); }
+        dirKeys[dir] = codes.map(function(c){ return kb.addKey(c); });
+        all = all.concat(dirKeys[dir]);
+    });
+    touchesGuard = kb.addKey(keyBindings.GUARD[0]);
+    touchesAttack = kb.addKey(keyBindings.ATTACK[0]);
+    all.push(touchesGuard);
+    all.forEach(function(k){ k.enabled = true; });          // une touche a pu être désactivée quand elle servait à l'attaque
+    touchesAttack.enabled = attackEnabled;
+}
+
+var KEY_NAMES = null;
+function keyName(code){
+    var special = { 37: 'ARROW LEFT', 38: 'ARROW UP', 39: 'ARROW RIGHT', 40: 'ARROW DOWN', 32: 'SPACE', 13: 'ENTER' };
+    if(special[code]){ return special[code]; }
+    if(KEY_NAMES === null){
+        KEY_NAMES = {};
+        var codes = Phaser.Input.Keyboard.KeyCodes;
+        for(var name in codes){ if(KEY_NAMES[codes[name]] === undefined){ KEY_NAMES[codes[name]] = name; } }
+    }
+    return (KEY_NAMES[code] || ('KEY ' + code)).replace(/_/g, ' ');
+}
+function bindingLabel(action){ return keyBindings[action].map(keyName).join(' / '); }
+
+function drinkPotion(){
+    if(player && player.data.list.Potion === true){
+        player.data.list.Potion = false;
+        player.data.list.health = 10;
+        itembar.setFrame(11);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// SON (localStorage 'audioSettings' : { music, fx })
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+var audioSettings = loadAudioSettings();
+function loadAudioSettings(){
+    try{
+        var data = JSON.parse(localStorage.getItem('audioSettings'));
+        if(data && typeof data.music === 'boolean' && typeof data.fx === 'boolean'){ return data; }
+    }catch(e){}
+    return { music: true, fx: true };
+}
+function applyAudioSettings(){
+    [themeSong, gameoverSong].forEach(function(s){ if(s){ s.setMute(!audioSettings.music); } });
+    [coinImpact, swordImpact, swordImpact2, swordAir].forEach(function(s){ if(s){ s.setMute(!audioSettings.fx); } });
+    localStorage.setItem('audioSettings', JSON.stringify(audioSettings));
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// MENU PAUSE : scène 'pause', lancée par-dessus le jeu (Échap au clavier, Start à la manette)
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+var pausedAt = 0;               // moment de la mise en pause (performance.now) : le chrono ne compte pas la pause
+var pauseScene = null;
+var pauseView = 'main';         // 'main' ou 'controls'
+var pauseIndex = 0;
+var pauseWaitAction = null;     // action dont on attend la nouvelle touche
+var pauseMessage = '';          // message ponctuel (touche réservée)
+var pauseLabels = [], pauseValues = [], pauseTitle, pauseHint;
+var pausePadPrev = null;        // état précédent de la manette dans le menu (détection des appuis)
+
+var pauseOpen = false;          // évite d'ouvrir / fermer deux fois (deux appuis dans la même frame)
+function canPause(){
+    return currentScene && !pauseOpen && !startGame && !GameOver && !gameIsFinish && endScreen === null &&
+           player && player.data.list.health > 0;
+}
+function openPause(){
+    if(!canPause()){ return; }
+    pauseOpen = true;
+    pausedAt = performance.now();
+    currentScene.sound.pauseAll();
+    currentScene.scene.pause();
+    currentScene.scene.launch('pause');
+}
+function closePause(){
+    if(!pauseOpen){ return; }
+    pauseOpen = false;
+    var paused = performance.now() - pausedAt;              // décale les minuteries de la durée de la pause
+    if(runStartTime !== null){ runStartTime += paused; }
+    lastHitTime += paused;
+    dashStartTime += paused;
+    dashLastGhost += paused;
+    if(attackBufferUntil > 0){ attackBufferUntil += paused; }
+    currentScene.input.keyboard.resetKeys();                // touches relâchées pendant la pause
+    currentScene.scene.resume();
+    currentScene.sound.resumeAll();
+    pauseScene.scene.stop();
+}
+
+function pauseRows(){
+    if(pauseView === 'main'){
+        return [
+            { id: 'resume',   label: 'RESUME',   value: '' },
+            { id: 'music',    label: 'MUSIC',    value: audioSettings.music ? 'ON' : 'OFF' },
+            { id: 'fx',       label: 'SOUND FX', value: audioSettings.fx ? 'ON' : 'OFF' },
+            { id: 'controls', label: 'CONTROLS', value: '' },
+        ];
+    }
+    var rows = KEY_ACTION_LIST.map(function(a){
+        return { id: a, label: KEY_ACTION_LABELS[a], value: pauseWaitAction === a ? '...' : bindingLabel(a) };
+    });
+    rows.push({ id: 'reset', label: 'RESET DEFAULTS', value: '' });
+    rows.push({ id: 'back',  label: 'BACK',           value: '' });
+    return rows;
+}
+
+function renderPause(){
+    var rows = pauseRows();
+    var top = pauseView === 'main' ? 300 : 240;
+    var step = pauseView === 'main' ? 56 : 46;
+    pauseTitle.setText(pauseView === 'main' ? 'PAUSE' : 'CONTROLS (KEYBOARD)');
+    for(var i = 0; i < pauseLabels.length; i++){
+        var row = rows[i];
+        var selected = i === pauseIndex;
+        var color = selected ? css(PALETTE.gold) : '#ffffff';
+        pauseLabels[i].setVisible(!!row);
+        pauseValues[i].setVisible(!!row);
+        if(!row){ continue; }
+        pauseLabels[i].setText((selected ? '> ' : '  ') + row.label).setY(top + i * step).setColor(color);
+        pauseValues[i].setText(row.value).setY(top + i * step).setColor(row.value === 'OFF' ? css(PALETTE.red) : color);
+    }
+    var pad = inputDevice === 'gamepad';
+    var hint;
+    if(pauseWaitAction){ hint = 'PRESS A KEY FOR ' + KEY_ACTION_LABELS[pauseWaitAction] + '    ESC : CANCEL'; }
+    else if(pad){ hint = 'D-PAD : SELECT    A : CONFIRM    B : BACK'; }
+    else{ hint = 'UP / DOWN : SELECT    ENTER : CONFIRM    ESC : BACK'; }
+    pauseHint.setText(pauseMessage || hint);
+}
+
+function pauseMove(dir){
+    var n = pauseRows().length;
+    pauseIndex = (pauseIndex + dir + n) % n;
+}
+function pauseConfirm(){
+    var row = pauseRows()[pauseIndex];
+    if(pauseView === 'main'){
+        if(row.id === 'resume'){ closePause(); return; }
+        if(row.id === 'music'){ audioSettings.music = !audioSettings.music; applyAudioSettings(); }
+        if(row.id === 'fx'){ audioSettings.fx = !audioSettings.fx; applyAudioSettings(); }
+        if(row.id === 'controls'){ pauseView = 'controls'; pauseIndex = 0; }
+    }else{
+        if(row.id === 'back'){ pauseBack(); return; }
+        if(row.id === 'reset'){ resetKeyBindings(); }
+        else{ pauseWaitAction = row.id; }
+    }
+    renderPause();
+}
+function pauseBack(){
+    if(pauseView === 'controls'){ pauseView = 'main'; pauseIndex = 3; renderPause(); }
+    else{ closePause(); }
+}
+
+function pauseKeyDown(event){
+    if(!pauseOpen){ return; }                               // menu en train de se fermer
+    inputDevice = 'keyboard';
+    if(event.repeat){ return; }
+    var code = event.keyCode;
+    pauseMessage = '';
+    if(pauseWaitAction){                                    // attente de la nouvelle touche
+        if(code === PAUSE_KEY){ pauseWaitAction = null; }
+        else if(RESERVED_KEYS.indexOf(code) >= 0){ pauseMessage = keyName(code) + ' IS RESERVED, CHOOSE ANOTHER KEY'; }
+        else{ setKeyBinding(pauseWaitAction, code); pauseWaitAction = null; }
+        renderPause();
+        return;
+    }
+    var action = keyActionFor(code);
+    if(code === PAUSE_KEY){ pauseBack(); return; }
+    if(action === 'UP'){ pauseMove(-1); }
+    else if(action === 'DOWN'){ pauseMove(1); }
+    else if(code === 13 || code === 32 || action === 'ATTACK'){ pauseConfirm(); return; }
+    renderPause();
+}
+
+// Manette dans le menu : lue directement (A / X valider, B retour, Start reprendre, croix ou stick)
+function pausePadState(){
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for(var i = 0; i < pads.length; i++){
+        var p = pads[i];
+        if(p && p.connected){
+            var btn = function(n){ return !!(p.buttons[n] && p.buttons[n].pressed); };
+            var sy = p.axes.length > 1 ? p.axes[1] : 0;
+            return { a: btn(0) || btn(2), b: btn(1), start: btn(9), up: btn(12) || sy <= -0.5, down: btn(13) || sy >= 0.5 };
+        }
+    }
+    return null;
+}
+
+function pauseCreate(){
+    pauseScene = this;
+    pauseView = 'main';
+    pauseIndex = 0;
+    pauseWaitAction = null;
+    pauseMessage = '';
+    var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
+    this.add.rectangle(750, 445, 1500, 890, 0x000000, 0.6);
+    this.add.rectangle(750, 445, 620, 640, PALETTE.ink, 0.95).setStrokeStyle(4, PALETTE.goldMid);
+    pauseTitle = this.add.text(750, 175, 'PAUSE', style('40px')).setOrigin(0.5);
+    pauseLabels = []; pauseValues = [];
+    for(var i = 0; i < 9; i++){
+        pauseLabels.push(this.add.text(470, 0, '', style('22px')).setOrigin(0, 0.5));
+        pauseValues.push(this.add.text(1030, 0, '', style('22px')).setOrigin(1, 0.5));
+    }
+    pauseHint = this.add.text(750, 735, '', style('14px', css(PALETTE.bluePale))).setOrigin(0.5);
+    pausePadPrev = pausePadState();                         // Start encore enfoncé : ne compte pas
+    this.input.keyboard.on('keydown', pauseKeyDown);
+    renderPause();
+}
+
+function pauseUpdate(){
+    if(!pauseOpen){ return; }
+    var now = pausePadState();
+    if(now === null){ pausePadPrev = null; return; }
+    var prev = pausePadPrev || now;
+    pausePadPrev = now;
+    var pressed = function(k){ return now[k] && !prev[k]; };
+    if(!(pressed('a') || pressed('b') || pressed('start') || pressed('up') || pressed('down'))){ return; }
+    inputDevice = 'gamepad';
+    pauseMessage = '';
+    if(pauseWaitAction){                                    // touche clavier attendue : B annule
+        if(pressed('b')){ pauseWaitAction = null; }
+        renderPause();
+        return;
+    }
+    if(pressed('start')){ closePause(); return; }
+    if(pressed('b')){ pauseBack(); return; }
+    if(pressed('a')){ pauseConfirm(); return; }
+    if(pressed('up')){ pauseMove(-1); }
+    if(pressed('down')){ pauseMove(1); }
+    renderPause();
+}
