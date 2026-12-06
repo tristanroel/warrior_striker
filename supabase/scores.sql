@@ -27,5 +27,8 @@ create policy "ajout de scores"
     to anon, authenticated
     with check (true);   -- les contraintes CHECK de la table valident déjà chaque ligne
 
+-- Droits explicites (utile si l'exposition automatique des nouvelles tables est désactivée)
+grant select, insert on public.scores to anon, authenticated;
+
 -- Pas de policy update/delete : impossible depuis le jeu.
-revoke update, delete on public.scores from anon, authenticated;
+revoke update, delete, truncate on public.scores from anon, authenticated;

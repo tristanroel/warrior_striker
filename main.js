@@ -4494,7 +4494,9 @@ function onlineEnabled(){
 }
 
 function supabaseRequest(path, options){
-    var headers = { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY };
+    var headers = { apikey: SUPABASE_ANON_KEY };
+    // ancienne clé 'anon' (JWT, commence par eyJ) : aussi en Bearer ; nouvelle clé 'sb_publishable_...' : apikey seul
+    if(SUPABASE_ANON_KEY.indexOf('eyJ') === 0){ headers.Authorization = 'Bearer ' + SUPABASE_ANON_KEY; }
     Object.keys(options.headers || {}).forEach(function(k){ headers[k] = options.headers[k]; });
     var controller = window.AbortController ? new AbortController() : null;
     var timer = controller ? setTimeout(function(){ controller.abort(); }, ONLINE_TIMEOUT_MS) : null;
