@@ -33,12 +33,11 @@ var cameraPlayer;
 var startGame; //Boolean
 var scoreView; //Boolean
 var controlHelp;
-var leftkey;
-var downkey;
+var dirKeys = {};      // touches de direction : AZERTY (ZQSD), QWERTY (WASD) et flèches
 var touchesGuard;
-var rightkey;
-var upkey;
-var touchesAttack;    
+var touchesAttack;
+var hitSparkEmitter;   // étincelles à l'impact des attaques
+var hitStopTimer = null;
 
 
 // MANETTE
@@ -58,6 +57,14 @@ function padRight(){ return padPressed(15) || padStickX() >= 0.5; }
 function padUp(){    return padPressed(12) || padStickY() <= -0.5; }
 
 // Le joueur est mort, ou la partie est finie (boss vaincu) : il ne doit plus pouvoir attaquer
+// Directions clavier : vrai si une des touches de cette direction est enfoncée / vient d'être enfoncée
+function dirIsDown(dir){ return dirKeys[dir].some(function(k){ return k.isDown; }); }
+function dirJustDown(dir){
+    var pressed = false;
+    dirKeys[dir].forEach(function(k){ if(Phaser.Input.Keyboard.JustDown(k)){ pressed = true; } });   // toutes lues (JustDown se consomme)
+    return pressed;
+}
+
 function playerIsDead(){
     return player.data.list.health <= 0 || GameOver === true || gameIsFinish === true;
 }
@@ -350,6 +357,25 @@ function create(){
 
     });
     emitter.stop()
+
+    // ÉTINCELLES D'IMPACT : petits carrés blancs / dorés (texture dessinée ici, style pixel)
+    if(!this.textures.exists('hitSpark')){
+        var sparkGfx = this.make.graphics({ add: false });
+        sparkGfx.fillStyle(0xffffff);
+        sparkGfx.fillRect(0, 0, 4, 4);
+        sparkGfx.generateTexture('hitSpark', 4, 4);
+        sparkGfx.destroy();
+    }
+    hitSparkEmitter = this.add.particles('hitSpark').setDepth(1).createEmitter({
+        on: false,
+        lifespan: { min: 150, max: 320 },
+        speed: { min: 180, max: 520 },
+        scale: { start: 1.6, end: 0 },
+        alpha: { start: 1, end: 0 },
+        tint: [0xffffff, 0xFDCA7F, 0xFFE14D],
+        gravityY: 600,
+        blendMode: 'ADD',
+    });
 
     hittableObject = this.physics.add.group({immovable: true})                          // enemy and other...
 
@@ -719,10 +745,15 @@ function create(){
 
     // ENTREES CLAVIER
 
-    leftkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q);
-    rightkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
-    upkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
-    downkey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+    // Directions : ZQSD (AZERTY), WASD (QWERTY : mêmes touches physiques) et flèches du clavier
+    var KC = Phaser.Input.Keyboard.KeyCodes;
+    var kb = this.input.keyboard;
+    dirKeys = {
+        LEFT:  [kb.addKey(KC.Q), kb.addKey(KC.A), kb.addKey(KC.LEFT)],
+        RIGHT: [kb.addKey(KC.D), kb.addKey(KC.RIGHT)],
+        UP:    [kb.addKey(KC.Z), kb.addKey(KC.W), kb.addKey(KC.UP)],
+        DOWN:  [kb.addKey(KC.S), kb.addKey(KC.DOWN)],
+    };
 
     touchesAttack = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J); //attack
     touchesAttack.enabled = false;
@@ -876,7 +907,13 @@ function create(){
     };
 
     // CLAVIER
-    var KEY_ACTIONS = { 81: 'LEFT', 68: 'RIGHT', 83: 'DOWN', 90: 'UP', 74: 'ATTACK', 73: 'GUARD' };
+    var KEY_ACTIONS = {
+        81: 'LEFT', 65: 'LEFT', 37: 'LEFT',             // Q (AZERTY), A (QWERTY), flèche
+        68: 'RIGHT', 39: 'RIGHT',                       // D, flèche
+        90: 'UP', 87: 'UP', 38: 'UP',                   // Z (AZERTY), W (QWERTY), flèche
+        83: 'DOWN', 40: 'DOWN',                         // S, flèche
+        74: 'ATTACK', 73: 'GUARD'                       // J, I
+    };
     this.input.keyboard.on('keydown', function(event){
         if(event.repeat){ return; }                                 // touche maintenue : la répétition auto ne compte pas
         var action = KEY_ACTIONS[event.keyCode];
@@ -1778,11 +1815,11 @@ function update(time, delta){
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-        if (leftkey.isDown && counterMovePlayer === 0 || padLeft() && counterMovePlayer === 0){              //left
+        if (dirIsDown('LEFT') && counterMovePlayer === 0 || padLeft() && counterMovePlayer === 0){           //left
                 heroLeft();
 
             }
-        else if (rightkey.isDown && counterMovePlayer === 0 || padRight() && counterMovePlayer === 0){       //right
+        else if (dirIsDown('RIGHT') && counterMovePlayer === 0 || padRight() && counterMovePlayer === 0){    //right
                 heroRight();
 
             }
@@ -1797,7 +1834,7 @@ function update(time, delta){
                 }
             }
 
-        if(Phaser.Input.Keyboard.JustDown(upkey) || gamepadJump === true){                                                //jump 
+        if(dirJustDown('UP') || gamepadJump === true){                                               //jump 
             if(counterMovePlayer === 0){
                 jumpAction();
             }
@@ -3132,6 +3169,7 @@ function collisionAtkEnemies(htblObjct,atk){
     slashAtk.rotation = Phaser.Math.Between(0,2);
 
     htblObjct.data.list.health = htblObjct.data.list.health - 1;
+    hitEffects(htblObjct);
 
     if(htblObjct.data.list.type != 'box'){
         enemyCanDie = false
@@ -3153,6 +3191,47 @@ function collisionAtkEnemies(htblObjct,atk){
         },140)
     }else{
     }
+}
+
+// EFFETS D'IMPACT : flash blanc de l'ennemi, étincelles, onde de choc, tremblement de caméra et
+// hit-stop (le jeu se fige quelques ms). Plus forts pour les attaques spéciales et en rage mode.
+function hitEffects(target){
+    var scene = currentScene;
+    var strong = rageMode || (counterMovePlayer >= 32 && counterMovePlayer <= 36);
+    var x = target.body ? target.body.center.x : target.x;
+    var y = target.body ? target.body.center.y : target.y;
+
+    target.setTintFill(0xffffff);                                                   // flash blanc
+    setTimeout(function(){ if(target.active){ target.clearTint(); } }, strong ? 90 : 60);
+
+    if(player.flipX){ hitSparkEmitter.setAngle({ min: 120, max: 240 }); }           // étincelles dans le sens du coup
+    else { hitSparkEmitter.setAngle({ min: -60, max: 60 }); }
+    hitSparkEmitter.explode(strong ? 18 : 10, x, y);
+
+    var ring = scene.add.circle(x, y, 14).setStrokeStyle(3, 0xffffff).setDepth(1);  // onde de choc
+    scene.tweens.add({
+        targets: ring,
+        scale: strong ? 4 : 2.6,
+        alpha: 0,
+        duration: 160,
+        onComplete: function(){ ring.destroy(); }
+    });
+
+    cameraPlayer.shake(strong ? 140 : 80, strong ? 0.006 : 0.0025, true);           // tremblement
+    hitStop(scene, strong ? 90 : 50);
+}
+
+// Fige la physique et les animations pendant ms millisecondes (sensation de coup qui « accroche »)
+function hitStop(scene, ms){
+    scene.physics.world.pause();
+    scene.anims.pauseAll();
+    if(hitStopTimer !== null){ clearTimeout(hitStopTimer); }
+    hitStopTimer = setTimeout(function(){
+        hitStopTimer = null;
+        if(!scene.sys.isActive()){ return; }
+        scene.physics.world.resume();
+        if(!GameOver){ scene.anims.resumeAll(); }                                   // le game over garde ses animations figées
+    }, ms);
 }
 
 function knockBox(enmy){
@@ -3327,8 +3406,8 @@ function createEndScreenUI(scene){
         .setScrollFactor(0,0).setDepth(4).setVisible(false);
 }
 
-var NAME_HINT = 'Z/S : LETTER\nJ : OK\nI : DELETE\n_ + J : END';
-var FLAG_HINT = 'Q/D : COUNTRY\nJ : OK\nI : BACK';
+var NAME_HINT = 'UP/DOWN : LETTER\nJ : OK\nI : DELETE\n_ + J : END';
+var FLAG_HINT = 'LEFT/RIGHT : COUNTRY\nJ : OK\nI : BACK';
 
 // DÉCOMPTE DE FIN (façon arcade) : les pièces passent une à une dans le score, avec le son des pièces.
 // Un appui sur attaque termine le décompte d'un coup.
