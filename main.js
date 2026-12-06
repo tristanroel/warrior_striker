@@ -40,9 +40,9 @@ var hitSparkEmitter;   // étincelles à l'impact des attaques
 var hitStopTimer = null;
 // DASH : même côté 2 fois (→ → ou ← ←), au sol
 var DASH_STATE = 40;        // valeur de counterMovePlayer pendant le dash
-var DASH_MOVE_MS = 220;     // durée de la course (frames 102 puis 137)
+var DASH_MOVE_MS = 220;     // durée de la course (frames 102 puis 136)
 var DASH_TOTAL_MS = 280;    // + rétablissement (frame 92)
-var DASH_SPEED = 3;         // × la vitesse de marche
+var DASH_SPEED = 2.5;       // × la vitesse de marche
 var dashStartTime = 0, dashDir = 1, dashLastGhost = 0;
 
 
@@ -1079,7 +1079,7 @@ function create(){
     });
     this.anims.create({                                         // dash : élan, course penchée, rétablissement
         key: 'dash',
-        frames: this.anims.generateFrameNumbers('hero',{frames: [102, 137, 137, 137, 92]}),
+        frames: this.anims.generateFrameNumbers('hero',{frames: [102, 136, 136, 136, 92]}),
         frameRate: 18,
     });
     this.anims.create({
