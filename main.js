@@ -251,7 +251,8 @@ var endScreen = null;              // null, 'nameEntry' (saisie du nom) ou 'wait
 var nameSlots = [];                // lettres déjà validées
 var nameLetterIndex = 0;           // lettre proposée dans la case en cours (index dans NAME_LETTERS)
 var nameBoxes, nameLetterTexts, nameTitleText, nameHintText;
-var scoreBoardBg, scoreBoardTitle, scoreBoardSource, scoreBoardRows, scoreBoardHint;
+var scoreBoardBg, scoreBoardTitle, scoreBoardSource, scoreBoardRows, scoreBoardHint, scoreBoardFilter;
+var SCREEN_FILTER_ALPHA = 0.05;     // filtre de l'écran titre (frame 22 de controlHelp), aussi sur les fonds sombres
 var currentScene;                  // la scène, pour pouvoir redémarrer depuis un événement clavier / manette
 // CHRONO (speedrun) : démarre au lancement de la partie, s'arrête à la mort ou quand le boss est vaincu.
 // Seules les parties gagnées comptent pour le tableau TIME ATTACK.
@@ -635,13 +636,17 @@ function create(){
             })
 
         this.physics.add.collider(player, Arrow, function(plyr,arrw){           // collision Fleches + joueur
+            // le bouclier ne protège que de face : flèche venant de la gauche -> le joueur doit regarder à gauche (flipX)
+            var fromLeft = arrw.x < plyr.x;
+            var shieldFacesArrow = (plyr.flipX === true) === fromLeft;
             arrw.setY(-999)
             arrw.setX(0)
             arrw.setVelocityY(0)
-            if(plyr.data.list.Guard === true){
+            if(plyr.data.list.Guard === true && shieldFacesArrow){
                 counterMovePlayer = 14
                 swordImpact2.play();
             }else{
+                plyr.data.list.Guard = false;                               // touché dans le dos : la garde est rompue
                 if(plyr.body.touching.right){plyr.flipX = false};
                 if(plyr.body.touching.left){plyr.flipX = true};
                 swordImpact.play();
@@ -4566,7 +4571,9 @@ function createScoreBoardUI(scene){
             value: scene.add.text(980, 0, '', style('28px')).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5),
         });
     }
-    scoreBoardHint = scene.add.text(750, 610, 'PRESS ' + keyName(keyBindings.ATTACK[0]) + ' / X', style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    scoreBoardHint = scene.add.text(750, 610, 'PRESS ' + hintAttack(), style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
+    // même filtre en transparence que sur l'écran titre, par-dessus tout le tableau
+    scoreBoardFilter = scene.add.sprite(750, 440, 'controlHelp', 22).setScale(1.5).setAlpha(SCREEN_FILTER_ALPHA).setScrollFactor(0,0).setDepth(5);
     if(scoreView){ showBoard('score'); }
     setScoreBoardVisible(scoreView);
 }
@@ -4642,6 +4649,7 @@ function renderBoard(offset){
 // Appelée à chaque frame tant que le tableau est affiché
 function updateScoreBoard(time){
     if(boardPhaseStart === null){ boardPhaseStart = time; }
+    scoreBoardHint.setText('PRESS ' + hintAttack());       // suit le dernier contrôleur utilisé
     var maxOffset = Math.max(0, boardRowCount() * BOARD_ROW_H - (BOARD_BOTTOM - BOARD_TOP));
     var elapsed = time - boardPhaseStart;
     var offset = 0;
@@ -4669,7 +4677,7 @@ function leaveScoreBoard(){
 }
 
 function setScoreBoardVisible(visible){
-    [scoreBoardBg, scoreBoardTitle, scoreBoardSource, scoreBoardHint].forEach(function(obj){ obj.setVisible(visible); });
+    [scoreBoardBg, scoreBoardTitle, scoreBoardSource, scoreBoardHint, scoreBoardFilter].forEach(function(obj){ obj.setVisible(visible); });
     if(!visible){
         scoreBoardRows.forEach(function(row){ [row.rank, row.flag, row.name, row.value].forEach(function(o){ o.setVisible(false); }); });
     }
@@ -4709,15 +4717,17 @@ function createEndScreenUI(scene){
 }
 
 // Aides de l'écran de fin : touches choisies (ou boutons de la manette)
-function hintAttack(){ return inputDevice === 'gamepad' ? 'X' : keyName(keyBindings.ATTACK[0]); }
-function hintGuard(){ return inputDevice === 'gamepad' ? 'Y' : keyName(keyBindings.GUARD[0]); }
+// Noms affichés dans les indications : bouton de la manette, nom de l'action en tactile, sinon touche du clavier
+function touchActive(){ return !!(window.touchControls && window.touchControls.isVisible()); }
+function hintAttack(){ return inputDevice === 'gamepad' ? 'X' : (touchActive() ? 'ATTACK' : keyName(keyBindings.ATTACK[0])); }
+function hintGuard(){ return inputDevice === 'gamepad' ? 'Y' : (touchActive() ? 'GUARD' : keyName(keyBindings.GUARD[0])); }
 function nameHint(){ return 'UP/DOWN : LETTER\n' + hintAttack() + ' : OK\n' + hintGuard() + ' : DELETE\n_ + ' + hintAttack() + ' : END'; }
 function flagHint(){
-    var back = inputDevice === 'gamepad' ? 'Y / B' : hintGuard() + ' / ESC';
+    var back = inputDevice === 'gamepad' ? 'Y / B' : (touchActive() ? 'GUARD' : hintGuard() + ' / ESC');
     return 'LEFT/RIGHT : COUNTRY\n' + hintAttack() + ' : OK\n' + back + ' : BACK TO NAME';
 }
 function confirmHint(){
-    var back = inputDevice === 'gamepad' ? 'Y / B' : hintGuard() + ' / ESC';
+    var back = inputDevice === 'gamepad' ? 'Y / B' : (touchActive() ? 'GUARD' : hintGuard() + ' / ESC');
     return 'SAVE YOUR SCORE ?\n' + hintAttack() + ' : CONFIRM\n' + back + ' : BACK';
 }
 
@@ -4970,7 +4980,7 @@ function applyKeyBindings(){
     all.forEach(function(k){ k.enabled = true; });          // une touche a pu être désactivée quand elle servait à l'attaque
     touchesAttack.enabled = attackEnabled;
     refreshKeyHelpGlyphs();                                 // aides : lettres des touches choisies
-    if(scoreBoardHint && scoreBoardHint.active){ scoreBoardHint.setText('PRESS ' + keyName(keyBindings.ATTACK[0]) + ' / X'); }
+    if(scoreBoardHint && scoreBoardHint.active){ scoreBoardHint.setText('PRESS ' + hintAttack()); }
 }
 
 var KEY_NAMES = null;
@@ -5183,7 +5193,7 @@ function showSpecialName(label){
 // Écran d'accueil : « ESC : OPTIONS » (ou START à la manette)
 function updateOptionsHint(){
     if(!optionsHintText || !optionsHintText.active){ return; }
-    var onTitle = startGame === true && !scoreView;
+    var onTitle = startGame === true && !scoreView && !touchActive();   // en tactile : le bouton OPTIONS est à l'écran
     optionsHintText.setVisible(onTitle);
     if(onTitle){ optionsHintText.setText(inputDevice === 'gamepad' ? 'START : OPTIONS' : 'ESC : OPTIONS'); }
 }
@@ -5240,6 +5250,7 @@ function pauseCreate(){
     }
     pauseHint = this.add.text(750, 735, '', style('14px', css(PALETTE.bluePale))).setOrigin(0.5);
     pausePadPrev = pausePadState();                         // Start encore enfoncé : ne compte pas
+    this.add.sprite(750, 445, 'controlHelp', 22).setScale(3).setAlpha(SCREEN_FILTER_ALPHA);   // filtre de l'écran titre
     this.input.keyboard.on('keydown', pauseKeyDown);
     renderPause();
 }
