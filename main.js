@@ -85,6 +85,7 @@ var goldenQueued = 0;               // ennemis dorés en attente du prochain spa
 // Attaques au sol que le dash peut interrompre (dash cancel) : chaîne J,J,J (1, 2), Ultra (33),
 // Spinning (35), Shield Tackle (36), attaque en dash (41). Pas en garde, knockback, escalade ni mort.
 var DASH_CANCELABLE = [1, 2, 33, 35, 36, DASH_ATTACK_STATE];
+var PHOENIX_SLASH_STATE = 34;       // Phoenix Slash (tornado en l'air) : annulable par le dash, en l'air comme au sol
 
 
 // MANETTE
@@ -202,7 +203,7 @@ var comboPointsText;               // points que rapportera le combo en cours, �
 var tallyIcon, tallyText;          // décompte des pièces sur l'écran de fin
 var tallyNextAt, tallyStep;
 var FLAG_COUNT = 38;               // Flags.png : drapeaux de 15 x 11 px (frames 0 à 37)
-var flagIndex = 1;                 // drapeau choisi (1 = France par défaut, puis le dernier choisi)
+var flagIndex = 16;                // drapeau choisi (16 = Europe par défaut, puis le dernier choisi)
 var nameFlag;                      // drapeau affiché pendant le choix du pays
 var gameOverText;
 var funText;
@@ -980,7 +981,8 @@ function create(){
     var triggerSpecial = function(name){
         var special = player.data.list.special;
         if(name === 'dashLeft' || name === 'dashRight'){            // dash : gratuit, au sol, joueur libre ou en attaque
-            if(playerInGround === true && (counterMovePlayer === 0 || DASH_CANCELABLE.indexOf(counterMovePlayer) !== -1)){
+            if(counterMovePlayer === PHOENIX_SLASH_STATE ||
+               (playerInGround === true && (counterMovePlayer === 0 || DASH_CANCELABLE.indexOf(counterMovePlayer) !== -1))){
                 startDash(name === 'dashLeft' ? -1 : 1);
                 return true;
             }
@@ -2049,6 +2051,7 @@ function update(time, delta){
             attackintheair === false &&                                    
             counterMovePlayer != 28 && 
             counterMovePlayer != 14 && 
+            counterMovePlayer != DASH_STATE &&                                         // dash en l'air : garde son animation
             playerCanFall === true &&
             attackinground === false){   
 
@@ -2286,6 +2289,7 @@ function startDash(dir){
     player.data.list.Eject = 0;
     attackinground = false;
     attackBufferUntil = 0;                              // pas de coup mémorisé qui repartirait après le dash
+    attackintheair = false;                             // Phoenix Slash annulé en l'air : la chute reprend après le dash
     countTest = 0;
     canShoryu = true;
     playerCanFall = true;
