@@ -806,7 +806,9 @@ function create(){
                     htblobjct.setGravityY(-1)
                 }
             }
-        }, isEnemy);
+        }, function(plyr, htblobjct){                                                           // ennemi à 0 PV : ne pousse plus le joueur
+            return isEnemy(plyr, htblobjct) && htblobjct.data.list.health > 0;
+        });
 
         this.physics.add.overlap(player, hittableObject, function(plyr, htblobjct){             // overlap player + enemies
             if(htblobjct.data.list.health <= 0){                                                // ennemi à 0 PV : ne touche plus
