@@ -1544,6 +1544,14 @@ function create(){
         frames: this.anims.generateFrameNumbers('theEnemyBoss',{frames : [29, 29, 28, 28, 28, 28, 28, 28, 28]}),
         frameRate: 8,
     })
+    // chute d'une plateforme : poses en l'air (les mêmes que l'anim 'expulse'), la dernière est gardée
+    Object.keys(ENEMY_AIR_FRAMES).forEach(function(type){
+        this.anims.create({
+            key: 'air' + type,
+            frames: this.anims.generateFrameNumbers('enemy', { frames: ENEMY_AIR_FRAMES[type] }),
+            frameRate: 8,
+        });
+    }, this);
     // coin animation
     this.anims.create({
         key: 'turnPiecette',
@@ -1856,7 +1864,7 @@ function update(time, delta){
                     }else{
                     }
                 }
-                switch(currentEnemy.data.list.CounterMove){
+                switch(enemyFalling(currentEnemy) ? -1 : currentEnemy.data.list.CounterMove){   // -1 : en chute, rien d'autre
                     case 0: enemyStand(currentEnemy); break;
                     case 1: enemyWalkFront(currentEnemy,player,this); break;
                     case 2: enemyAttack(currentEnemy); break;
@@ -4071,6 +4079,25 @@ function createArrow(enemy){                                                    
     }
 }
 
+
+// CHUTE D'UNE PLATEFORME : un ennemi libre (debout, qui marche ou recule) qui tombe joue sa pose en l'air.
+// Renvoie true tant qu'il tombe : son IA attend alors l'atterrissage (il garde son élan horizontal).
+var ENEMY_AIR_FRAMES = {
+    Enemy1: [15, 16], CrossBow: [122, 123], PoleAxe: [82, 83],
+    SpearMan: [58, 59], Assassin: [42, 43], RunMan: [100, 101],
+};
+var ENEMY_FALL_MIN_VY = 120;        // vitesse de chute à partir de laquelle on considère qu'il tombe (px/s)
+var ENEMY_FALL_STATES = [0, 1, 5];  // debout, marche vers le joueur, recule
+function enemyFalling(enemy){
+    var d = enemy.data.list;
+    var body = enemy.body;
+    var falling = !!(body && ENEMY_AIR_FRAMES[d.type] && d.health > 0 &&
+        ENEMY_FALL_STATES.indexOf(d.CounterMove) !== -1 &&
+        !body.blocked.down && !body.touching.down && body.velocity.y > ENEMY_FALL_MIN_VY);
+    if(falling && !d.falling){ enemy.anims.play('air' + d.type, true); }
+    d.falling = falling;
+    return falling;
+}
 function enemyKnockBack(enmy){
 enmy.setVelocityX(0);
 if(enmy.data.list.type != 'box'){
