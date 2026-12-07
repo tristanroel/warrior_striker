@@ -4505,6 +4505,13 @@ function onlineEnabled(){
     return !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.fetch);
 }
 
+// Dans Discord, les requêtes externes sont bloquées : elles passent par le proxy de l'Activity
+// (mapping '/supabase' -> le projet Supabase, réglé dans le portail développeur Discord)
+function supabaseBase(){
+    if(window.discordActivity && window.discordActivity.active){ return window.location.origin + '/supabase'; }
+    return SUPABASE_URL.replace(/\/+$/, '');
+}
+
 function supabaseRequest(path, options){
     var headers = { apikey: SUPABASE_ANON_KEY };
     // ancienne clé 'anon' (JWT, commence par eyJ) : aussi en Bearer ; nouvelle clé 'sb_publishable_...' : apikey seul
@@ -4512,7 +4519,7 @@ function supabaseRequest(path, options){
     Object.keys(options.headers || {}).forEach(function(k){ headers[k] = options.headers[k]; });
     var controller = window.AbortController ? new AbortController() : null;
     var timer = controller ? setTimeout(function(){ controller.abort(); }, ONLINE_TIMEOUT_MS) : null;
-    return fetch(SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/' + path, {
+    return fetch(supabaseBase() + '/rest/v1/' + path, {
         method: options.method || 'GET',
         headers: headers,
         body: options.body,
