@@ -75,6 +75,9 @@ var GOLDEN_ANIM_SPEED = 1.4;        // animations 40 % plus rapides (attaques, r
 var GOLDEN_MOVE_SPEED = 1.5;        // déplacements 50 % plus rapides
 var GOLDEN_HEALTH_MULT = 2;         // 2x plus de vie
 var GOLDEN_COIN_MULT = 3;           // 3x plus de pièces
+var BOX_COIN_MIN = 35, BOX_COIN_MAX = 55;   // pièces d'un coffre (avant : 6 à 25 ; ~1000 pièces au 1er marchand)
+var RED_COINS_FOR_RAGE = 7;         // les 7 pièces rouges réunies : rage mode permanent
+var permanentRage = false;
 var GOLDEN_SCORE_BONUS = 500;       // points en le battant
 var GOLDEN_AURA_OFFSET = { x: -10, y: -10 };   // position de l'aura par rapport à l'ennemi (comme l'aura de rage du joueur)
 var goldenMarksPassed = 0;          // quarts déjà franchis (0 à 3)
@@ -348,6 +351,7 @@ function create(){
     playerCanFall = true;
     enemyNumberId = 0;
     rageMode = false;
+    permanentRage = false;
     canShoryu = true;
     gameIsFinish = false;
     gameOverStartTime = null;
@@ -607,6 +611,7 @@ function create(){
 
         if(item.data.list.id === 1){
             sealbar.setFrame(sealbar.frame.name + 1)
+            if(sealbar.frame.name >= 2 + RED_COINS_FOR_RAGE){ permanentRage = true; }   // frame 2 = aucune pièce
             item.destroy();
         }else if(item.data.list.id === 2){
              dealMode = true;
@@ -803,6 +808,10 @@ function create(){
         }, isEnemy);
 
         this.physics.add.overlap(player, hittableObject, function(plyr, htblobjct){             // overlap player + enemies
+            if(htblobjct.data.list.health <= 0){                                                // ennemi à 0 PV : ne touche plus
+                htblobjct.data.list.AtkCollide = false;
+                return;
+            }
             if(counterMovePlayer != 35){
                 if(htblobjct.data.list.AtkCollide === true){                                        // collision Player Guard
                     if(plyr.data.list.Guard === true){
@@ -1673,12 +1682,12 @@ function update(time, delta){
         comboPointsText.setX(comboText.x + comboText.width + 12);                   // juste à droite du compteur
         comboPointsText.setVisible(true);
     }
-    if(comboValue <= 14){                                                                             //RAGEMODE
+    if(comboValue <= 14 && !permanentRage){                                                         //RAGEMODE
         rageMode = false;
         rageCloud.setVisible(false);
         specialBar.fillColor = 16632447
     }
-    if(comboValue >= 15){                                        
+    if(comboValue >= 15 || permanentRage){                       // combo de 15, ou les 7 pièces rouges
         rageMode = true;
         rageCloud.setVisible(true);
         rageCloud.alpha = 0.5;
@@ -1866,7 +1875,9 @@ function update(time, delta){
 
                 if(currentEnemy.data.list.EnemyIsDie === true)                                              // Delete Enemies 
                 {
-                    var coinCount = currentEnemy.data.list.randomValue / 4;
+                    var coinCount = currentEnemy.data.list.type === 'box'
+                        ? Phaser.Math.Between(BOX_COIN_MIN, BOX_COIN_MAX)                   // coffre
+                        : currentEnemy.data.list.randomValue / 4;
                     if(currentEnemy.data.list.golden){                                      // ennemi doré : récompense
                         coinCount = coinCount * GOLDEN_COIN_MULT;
                         Score = Score + GOLDEN_SCORE_BONUS;
