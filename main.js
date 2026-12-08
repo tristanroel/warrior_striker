@@ -136,7 +136,7 @@ function touchJump(){                                  // bouton JUMP tactile = 
 var pollGamepadStick = function(){};  // définie dans create(), appelée au début de update()
 
 // MODE ADMIN : maintenir ensemble SAUT + ATTAQUE + GARDE + POTION pendant 5 s (clavier, manette ou tactile)
-// l'active ou le désactive. Il rend les touches de test 9 / 8 (téléportations), 0 (épée massive) et 1 (+1250 or) ;
+// l'active ou le désactive. Il rend les touches de test 9 / 8 (téléportations), 2 à 5 (marchands), 0 (épée massive) et 1 (+1250 or) ;
 // une course où elles servent ne compte plus pour le TIME ATTACK. Il reste actif jusqu'au rechargement de la page.
 var ADMIN_HOLD_MS = 5000;
 var ADMIN_GOLD = 1250;                 // touche 1 du mode admin
@@ -182,7 +182,7 @@ function setAdminMode(on){
     console.log('ADMIN MODE ' + (on ? 'ON' : 'OFF'));
     if(adminText && adminText.active){ adminText.setVisible(on); }
     if(adminMessage && adminMessage.active && currentScene){
-        adminMessage.setText(on ? 'ADMIN MODE ON\n9 : BOSS   8 : CASTLE\n0 : BIG SWORD   1 : +' + ADMIN_GOLD + ' GOLD' : 'ADMIN MODE OFF');
+        adminMessage.setText(on ? 'ADMIN MODE ON\n9 : BOSS   8 : CASTLE   2-5 : MERCHANTS\n0 : BIG SWORD   1 : +' + ADMIN_GOLD + ' GOLD' : 'ADMIN MODE OFF');
         adminMessage.setVisible(true).setAlpha(1);
         currentScene.tweens.killTweensOf(adminMessage);
         currentScene.tweens.add({ targets: adminMessage, alpha: 0, delay: 2200, duration: 600,
@@ -802,19 +802,7 @@ function create(){
             emitter.y.propertyValue = spawnY
 
             if(resetBlockCounter < 4){
-                // Détruit l'ancien marchand (avant : toute la liste Item était vidée sans rien
-                // détruire, et les sceaux non ramassés restaient affichés mais impossibles à prendre)
-                Item.getChildren().slice().forEach(function(oldItem){
-                    if(oldItem.data.list.id === 2){
-                        oldItem.destroy();
-                    }
-                });
-                var clover = Item.create(spawnX,spawnY-14,'hero',177,true);   // 1re frame de l'animation 'dealer'
-                clover.setScale(2);
-                clover.flipX = true
-                clover.body.setSize(15, 57).setOffset(50,70);
-                clover.setData('id',2);   
-                clover.anims.play('dealer',true);
+                spawnMerchant(spawnX, spawnY);
             }
             else if(resetBlockCounter == 4){
                 var sealsImg = Item.create(spawnX,spawnY-14,'spebar', 9,true);
@@ -987,6 +975,26 @@ function create(){
         spawnDetector.body.position.x = player.x - 390;
         spawnDetector.body.position.y = player.y - 240;
         console.log('ADMIN : téléportation ' + label);
+        return true;
+    };
+    // Touches 2 à 5 : devant chaque marchand (tuile du spawner ItemOne, compteur de blocs reset à cet endroit).
+    // Le marchand est posé tout de suite : le spawner ne se déclenche pas toujours après une téléportation.
+    var MERCHANT_SPOTS = [
+        { tx: 155, ty: 21, resets: 0, playerX: 10780 },     // avant la cascade (le bloc reset de x 10960 est juste devant)
+        { tx: 217, ty: 31, resets: 2, playerX: 15340 },     // corniche au pied de la cascade
+        { tx: 340, ty: 23, resets: 2, playerX: 24030 },     // entrée du château
+        { tx: 481, ty: 10, resets: 3, playerX: 34340 }      // étage du château
+    ];                                                      // playerX : sur le même sol que le marchand, à sa gauche
+    var teleportToMerchant = function(index){
+        var spot = MERCHANT_SPOTS[index];
+        var spawnX = spot.tx * 72 - 200;                // même calcul que les spawners (calques x2, décalés de -200)
+        var spawnY = spot.ty * 72 + 100;
+        var x = spot.playerX;
+        var marks = 0;                                  // quarts du parcours déjà franchis à cet endroit
+        while(marks < 3 && x >= LEVEL_START_X + (LEVEL_BOSS_X - LEVEL_START_X) * (marks + 1) / 4){ marks++; }
+        if(teleportPlayer(x, spawnY - 60, spot.resets, marks, 'marchand ' + (index + 1))){
+            spawnMerchant(spawnX, spawnY);
+        }
     };
     // Touche 9 : juste avant l'entrée de l'arène du boss. Le boss apparaît sur le spawner ItemOne de la
     // tuile (577, 26), seulement si resetBlockCounter >= 5. On met le compteur à 4 : le bloc reset de
@@ -1018,6 +1026,9 @@ function create(){
     onAdminKey(['EIGHT', 'NUMPAD_EIGHT'], teleportToCastle);
     onAdminKey(['ZERO', 'NUMPAD_ZERO'], toggleBigSword);
     onAdminKey(['ONE', 'NUMPAD_ONE'], adminAddGold);
+    ['TWO', 'THREE', 'FOUR', 'FIVE'].forEach(function(name, i){
+        onAdminKey([name, 'NUMPAD_' + name], function(){ teleportToMerchant(i); });
+    });
 
     // ===============================================================================================
     // ENTRÉES UNIFIÉES CLAVIER + MANETTE
@@ -4516,6 +4527,23 @@ function setCombo(){
     Score = Score + comboPoints(comboValue);
     return comboValue = 0
 }
+// Marchand posé sur un spawner ItemOne (spawnX, spawnY : position du spawner)
+function spawnMerchant(spawnX, spawnY){
+    // Détruit l'ancien marchand (avant : toute la liste Item était vidée sans rien
+    // détruire, et les sceaux non ramassés restaient affichés mais impossibles à prendre)
+    Item.getChildren().slice().forEach(function(oldItem){
+        if(oldItem.data.list.id === 2){
+            oldItem.destroy();
+        }
+    });
+    var clover = Item.create(spawnX,spawnY-14,'hero',177,true);   // 1re frame de l'animation 'dealer'
+    clover.setScale(2);
+    clover.flipX = true
+    clover.body.setSize(15, 57).setOffset(50,70);
+    clover.setData('id',2);
+    clover.anims.play('dealer',true);
+}
+
 function dealEvent(){
     if(Money >= MERCHANT_PRICE){                        // payé avec les pièces : le score n'est plus touché
         var merchant = Item.getChildren().find(function(item){ return item.data.list.id === 2; }).body
@@ -5081,7 +5109,8 @@ var KEY_ACTION_LABELS = { LEFT: 'MOVE LEFT', RIGHT: 'MOVE RIGHT', UP: 'JUMP / UP
 var DEFAULT_KEY_BINDINGS = { LEFT: [81, 65], RIGHT: [68], UP: [90, 87], DOWN: [83], ATTACK: [74], GUARD: [73], POTION: [75] };
 var ARROW_KEYS = { LEFT: 37, RIGHT: 39, UP: 38, DOWN: 40 };
 var PAUSE_KEY = 27;                                         // Échap
-var RESERVED_KEYS = [27, 48, 49, 56, 57, 96, 97, 104, 105]; // Échap, et touches du mode admin 0 / 1 / 8 / 9 (+ pavé numérique)
+// Échap, et touches du mode admin 0 à 5, 8, 9 (+ pavé numérique)
+var RESERVED_KEYS = [27, 48, 49, 50, 51, 52, 53, 56, 57, 96, 97, 98, 99, 100, 101, 104, 105];
 var keyBindings = loadKeyBindings();
 
 function copyBindings(src){
