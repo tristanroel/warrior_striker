@@ -277,6 +277,7 @@ var healthBarBoss;
 var theBossIsHere;
 var dealMode;
 var Item;
+var itembar;          // icône de la potion dans le HUD (frame 11 : vide, 12 : potion en réserve)
 
 var Coin;  
 var skyBg; 
@@ -510,7 +511,7 @@ function create(){
     var sealbar = this.add.image(635,240,'spebar',2).setScale(2).setDepth(2);
     sealbar.setScrollFactor(0,0);
 
-    var itembar = this.add.image(635,260,'spebar',11).setScale(2).setDepth(2);
+    itembar = this.add.image(635,260,'spebar',11).setScale(2).setDepth(2);   // globale : drinkPotion() la met à jour
     itembar.setScrollFactor(0,0);
 
 
