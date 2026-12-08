@@ -136,9 +136,10 @@ function touchJump(){                                  // bouton JUMP tactile = 
 var pollGamepadStick = function(){};  // définie dans create(), appelée au début de update()
 
 // MODE ADMIN : maintenir ensemble SAUT + ATTAQUE + GARDE + POTION pendant 5 s (clavier, manette ou tactile)
-// l'active ou le désactive. Il rend les touches de test 9 / 8 (téléportations) et 0 (épée massive) ;
+// l'active ou le désactive. Il rend les touches de test 9 / 8 (téléportations), 0 (épée massive) et 1 (+1250 or) ;
 // une course où elles servent ne compte plus pour le TIME ATTACK. Il reste actif jusqu'au rechargement de la page.
 var ADMIN_HOLD_MS = 5000;
+var ADMIN_GOLD = 1250;                 // touche 1 du mode admin
 var adminMode = false;
 var adminHeldKeys = {};                // codes des touches enfoncées (vraies ou simulées par touch.js)
 var adminHoldStart = null;             // début de l'appui sur tous les boutons
@@ -181,7 +182,7 @@ function setAdminMode(on){
     console.log('ADMIN MODE ' + (on ? 'ON' : 'OFF'));
     if(adminText && adminText.active){ adminText.setVisible(on); }
     if(adminMessage && adminMessage.active && currentScene){
-        adminMessage.setText(on ? 'ADMIN MODE ON\n9 : BOSS   8 : CASTLE   0 : BIG SWORD' : 'ADMIN MODE OFF');
+        adminMessage.setText(on ? 'ADMIN MODE ON\n9 : BOSS   8 : CASTLE\n0 : BIG SWORD   1 : +' + ADMIN_GOLD + ' GOLD' : 'ADMIN MODE OFF');
         adminMessage.setVisible(true).setAlpha(1);
         currentScene.tweens.killTweensOf(adminMessage);
         currentScene.tweens.add({ targets: adminMessage, alpha: 0, delay: 2200, duration: 600,
@@ -994,13 +995,29 @@ function create(){
     // Touche 8 : dans le château, juste après l'entrée (sol à y = 1800). Dans une partie normale, on y
     // arrive après 2 blocs reset (x 10960 et 18232) et 2 quarts du parcours.
     var teleportToCastle = function(){ teleportPlayer(22600, 1700, 2, 2, 'dans le château'); };
-    this.input.keyboard.on('keydown-NINE', teleportToBoss);
-    this.input.keyboard.on('keydown-NUMPAD_NINE', teleportToBoss);
-    this.input.keyboard.on('keydown-EIGHT', teleportToCastle);
-    this.input.keyboard.on('keydown-NUMPAD_EIGHT', teleportToCastle);
-    // touche 0 : épée massive (activer / désactiver)
-    this.input.keyboard.on('keydown-ZERO', toggleBigSword);
-    this.input.keyboard.on('keydown-NUMPAD_ZERO', toggleBigSword);
+    // touche 0 : épée massive (activer / désactiver) ; touche 1 : +1250 pièces d'or (pour tester le marchand)
+    var adminAddGold = function(){
+        Money += ADMIN_GOLD;
+        invalidateRun();
+        console.log('ADMIN : +' + ADMIN_GOLD + ' or');
+    };
+    // Phaser peut renvoyer plusieurs fois le même événement quand plusieurs touches arrivent dans la même image :
+    // on retient ceux déjà traités pour qu'un appui n'agisse qu'une fois
+    var adminEventsDone = new WeakSet();
+    var kbAdmin = this.input.keyboard;
+    var onAdminKey = function(names, action){
+        names.forEach(function(name){
+            kbAdmin.on('keydown-' + name, function(event){
+                if(!adminMode || (event && (event.repeat || adminEventsDone.has(event)))){ return; }
+                if(event){ adminEventsDone.add(event); }
+                action();
+            });
+        });
+    };
+    onAdminKey(['NINE', 'NUMPAD_NINE'], teleportToBoss);
+    onAdminKey(['EIGHT', 'NUMPAD_EIGHT'], teleportToCastle);
+    onAdminKey(['ZERO', 'NUMPAD_ZERO'], toggleBigSword);
+    onAdminKey(['ONE', 'NUMPAD_ONE'], adminAddGold);
 
     // ===============================================================================================
     // ENTRÉES UNIFIÉES CLAVIER + MANETTE
@@ -5064,7 +5081,7 @@ var KEY_ACTION_LABELS = { LEFT: 'MOVE LEFT', RIGHT: 'MOVE RIGHT', UP: 'JUMP / UP
 var DEFAULT_KEY_BINDINGS = { LEFT: [81, 65], RIGHT: [68], UP: [90, 87], DOWN: [83], ATTACK: [74], GUARD: [73], POTION: [75] };
 var ARROW_KEYS = { LEFT: 37, RIGHT: 39, UP: 38, DOWN: 40 };
 var PAUSE_KEY = 27;                                         // Échap
-var RESERVED_KEYS = [27, 48, 56, 57, 96, 104, 105];         // Échap, et touches du mode admin 0 / 8 / 9 (+ pavé numérique)
+var RESERVED_KEYS = [27, 48, 49, 56, 57, 96, 97, 104, 105]; // Échap, et touches du mode admin 0 / 1 / 8 / 9 (+ pavé numérique)
 var keyBindings = loadKeyBindings();
 
 function copyBindings(src){
