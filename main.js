@@ -1937,6 +1937,7 @@ function update(time, delta){
 
             var currentEnemy = hittableObject.children.entries[i];
             updateEnemyHitbox(currentEnemy);                            // fenêtre d'attaque réglée sur l'animation
+            updateEjectLanding(currentEnemy);                           // éjecté : pose au sol à l'atterrissage
 
             // Les collisions joueur + ennemis sont créées une seule fois dans create()
 
@@ -4250,6 +4251,7 @@ if(enmy.data.list.type != 'box'){
 
             setAnimListener(enmy, 'eject', ()=>{
                 if(animsName2 === enmy.anims.currentAnim.key){
+                    holdLandingPose(enmy);                                  // pose au sol seulement une fois au sol
                     if(enmy.anims.currentFrame.index <= 3){
                         enmy.setVelocityX(enmy.flipX ? -200 : 200);
                         enmy.setVelocityY(-300)
@@ -4336,6 +4338,40 @@ if(enmy.data.list.type != 'box'){
     knockBox(enmy);
 }
 
+}
+
+// ÉJECTION : la dernière pose de l'animation 'eject' (ennemi allongé) n'apparaît qu'une fois au sol.
+// Si l'animation y arrive alors qu'il est encore en l'air, elle est mise en pause sur la pose précédente,
+// puis reprend dès qu'il touche le sol (updateEjectLanding, à chaque image).
+function lastPoseStart(anim){                   // index (1 = première image) où commence la dernière pose
+    var frames = anim.frames;
+    var last = frames[frames.length - 1].textureFrame;
+    var i = frames.length - 1;
+    while(i > 0 && frames[i - 1].textureFrame === last){ i--; }
+    return i + 1;
+}
+function enemyOnGround(enemy){
+    return enemy.body.blocked.down || enemy.body.touching.down;
+}
+function holdLandingPose(enemy){
+    var anim = enemy.anims.currentAnim;
+    var start = lastPoseStart(anim);
+    if(enemy.anims.currentFrame.index === start && start > 1 && !enemyOnGround(enemy)){
+        enemy.anims.pause(anim.frames[start - 2]);                  // reste sur la pose en l'air
+        enemy.data.list.landingHold = anim.key;
+    }
+}
+function updateEjectLanding(enemy){
+    var hold = enemy.data.list.landingHold;
+    if(!hold){ return; }
+    if(!enemy.anims.currentAnim || enemy.anims.currentAnim.key !== hold){   // autre animation lancée (coup, mort) :
+        enemy.data.list.landingHold = false;                                // play() a déjà levé la pause
+        return;
+    }
+    if(enemyOnGround(enemy)){
+        enemy.data.list.landingHold = false;
+        enemy.anims.resume();                                       // l'image suivante est la pose au sol
+    }
 }
 
 function enemyDie(enmyOne){
