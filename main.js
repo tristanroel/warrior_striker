@@ -177,12 +177,28 @@ setInterval(function(){                                // indépendant des scèn
     }
 }, 100);
 
+// Mode admin : toutes les hitbox (corps physiques) dessinées par-dessus le jeu
+function applyHitboxDisplay(){
+    if(!currentScene || !currentScene.physics || !currentScene.physics.world){ return; }
+    var world = currentScene.physics.world;
+    if(adminMode && !world.debugGraphic){ world.createDebugGraphic(); }
+    world.drawDebug = adminMode;
+    if(typeof colideATK !== 'undefined' && colideATK && colideATK.body){ colideATK.body.debugBodyColor = 0xffff00; }  // coup du joueur : jaune
+    if(player && player.body){ player.body.debugBodyColor = 0x00ffff; }                                               // joueur : cyan
+    if(spawnDetector && spawnDetector.body){ spawnDetector.body.debugShowBody = false; }  // détecteur d'apparition : pas une hitbox de combat
+    if(world.debugGraphic){
+        world.debugGraphic.setDepth(50);
+        if(!adminMode){ world.debugGraphic.clear(); }
+    }
+}
+
 function setAdminMode(on){
     adminMode = on;
     console.log('ADMIN MODE ' + (on ? 'ON' : 'OFF'));
+    applyHitboxDisplay();
     if(adminText && adminText.active){ adminText.setVisible(on); }
     if(adminMessage && adminMessage.active && currentScene){
-        adminMessage.setText(on ? 'ADMIN MODE ON\n9 : BOSS   8 : CASTLE   2-5 : MERCHANTS\n0 : BIG SWORD   1 : +' + ADMIN_GOLD + ' GOLD' : 'ADMIN MODE OFF');
+        adminMessage.setText(on ? 'ADMIN MODE ON   HITBOXES SHOWN\n9 : BOSS   8 : CASTLE   2-5 : MERCHANTS\n0 : BIG SWORD   1 : +' + ADMIN_GOLD + ' GOLD' : 'ADMIN MODE OFF');
         adminMessage.setVisible(true).setAlpha(1);
         currentScene.tweens.killTweensOf(adminMessage);
         currentScene.tweens.add({ targets: adminMessage, alpha: 0, delay: 2200, duration: 600,
@@ -963,6 +979,7 @@ function create(){
         .setScrollFactor(0, 0).setDepth(30).setVisible(adminMode);
     adminMessage = this.add.text(750, 330, '', { fontFamily: 'PixelFont', fontSize: '16px', color: '#ffffff', align: 'center',
         stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setScrollFactor(0, 0).setDepth(30).setVisible(false);
+    applyHitboxDisplay();                                   // partie relancée en mode admin : hitbox toujours visibles
     var teleportPlayer = function(x, y, resetCount, goldenMarks, label){
         if(!adminMode || theBossIsHere || GameOver){ return; }   // évite de détruire le boss déjà présent
         while(startGame){ startGameEvent(); }               // tableau des scores / écran titre : lance la partie
@@ -1915,6 +1932,7 @@ function update(time, delta){
         if(hittableObject.children.entries[i] != undefined && hittableObject.children.entries[i].data.list.name === 'EnemyOne'){
 
             var currentEnemy = hittableObject.children.entries[i];
+            updateEnemyHitbox(currentEnemy);                            // fenêtre d'attaque réglée sur l'animation
 
             // Les collisions joueur + ennemis sont créées une seule fois dans create()
 
@@ -3932,6 +3950,36 @@ function enemyWalkBack(enemy1,target,game){                                     
     }
 }
 
+// FENÊTRE D'ATTAQUE DES ENNEMIS, réglée sur l'animation (et non plus sur une minuterie réelle) :
+// la hitbox s'ouvre à une image et se referme quand l'animation atteint 'closeFrame'. Pendant un hit-stop
+// ou une pause, elle reste figée avec l'animation : un coup échangé au même moment n'est plus perdu.
+// Si l'attaque est interrompue (recul, mort...), la hitbox se referme aussi.
+function openEnemyHitbox(enemy, w, h, closeFrame){
+    enemy.data.list.AtkCollide = true;
+    enemy.setSize(w, h);
+    enemy.data.list.hitboxWindow = { anim: enemy.anims.currentAnim.key, closeFrame: closeFrame };
+}
+function closeEnemyHitbox(enemy){
+    enemy.data.list.hitboxWindow = null;
+    enemy.data.list.AtkCollide = false;
+    if(enemy.data.list.type === 'Boss'){ enemy.setSize(30, 73); }
+    else { enemy.setSize(24, 56); }
+}
+// Appelée à chaque image pour chaque ennemi (update)
+function updateEnemyHitbox(enemy){
+    var win = enemy.data.list.hitboxWindow;
+    if(win){
+        var anim = enemy.anims.currentAnim;
+        if(!anim || anim.key !== win.anim || !enemy.anims.isPlaying ||
+           enemy.anims.currentFrame.index >= win.closeFrame){
+            closeEnemyHitbox(enemy);
+        }
+    }
+    if(adminMode && enemy.body){                                    // mode admin : coup actif en rouge
+        enemy.body.debugBodyColor = enemy.data.list.AtkCollide ? 0xff0000 : 0xff00ff;
+    }
+}
+
 function enemyAttack(enemyone, currentArrow){
     enemyone.setVelocityX(0);
     enemyCanDie = true
@@ -3945,21 +3993,13 @@ function enemyAttack(enemyone, currentArrow){
                     enemyone.setVelocityX(enemyone.flipX ? 200 : -200);
             }
             if(enemyone.anims.currentFrame.index === 5){
-                enemyone.data.list.AtkCollide = true
-
-                enemyone.setSize(50,56)
+                openEnemyHitbox(enemyone, 50, 56, 6);                       // 1 image (66 ms)
                 if(enemyone.flipX === true){
                     enemyone.setOffset(75, 56)
                 }
                 if(enemyone.flipX === false){
                     enemyone.setOffset(45, 56)
                 }
-
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },50)
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -3968,20 +4008,13 @@ function enemyAttack(enemyone, currentArrow){
         }
         if('attackSpearMan' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index === 5){
-                enemyone.data.list.AtkCollide = true
-
-                enemyone.setSize(60,26)
+                openEnemyHitbox(enemyone, 60, 26, 6);                       // 1 image (66 ms)
                 if(enemyone.flipX === true){
                     enemyone.setOffset(115, 90)
                 }
                 if(enemyone.flipX === false){
                     enemyone.setOffset(15, 90)
                 }
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },50)
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -3994,25 +4027,13 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.IsInvulnerable = true
             }
             if(enemyone.anims.currentFrame.index === 12 ){
-                enemyone.data.list.AtkCollide = true
-                enemyone.setSize(140,56)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },150)
+                openEnemyHitbox(enemyone, 140, 56, 14);                     // 2 images (133 ms)
             }
             if(enemyone.anims.currentFrame.index >= 15){
                     enemyone.data.list.IsInvulnerable = false
             }
             if(enemyone.anims.currentFrame.index === 21 ){
-                enemyone.data.list.AtkCollide = true
-                enemyone.setSize(180,56)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },150)
+                openEnemyHitbox(enemyone, 180, 56, 23);                     // 2 images (133 ms)
             }
 
             if(enemyone.anims.currentFrame.index >= 28){ 
@@ -4023,25 +4044,13 @@ function enemyAttack(enemyone, currentArrow){
         }
         if('attackRunMan' === enemyone.anims.currentAnim.key){                                              //attack RunMan
             if(enemyone.anims.currentFrame.index === 3 ){
-                enemyone.data.list.AtkCollide = true
-                enemyone.setSize(90,56)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },150)
+                openEnemyHitbox(enemyone, 90, 56, 5);                       // 2 images (200 ms : image à 10 i/s)
             }
             if(enemyone.anims.currentFrame.index < 5 ){
                 enemyone.setVelocityX(enemyone.flipX ? 600 : -600);
             }
             if(enemyone.anims.currentFrame.index === 8 ){
-                enemyone.data.list.AtkCollide = true
-                enemyone.setSize(90,56)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },150)
+                openEnemyHitbox(enemyone, 90, 56, 10);                      // 2 images (200 ms)
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -4060,14 +4069,7 @@ function enemyAttack(enemyone, currentArrow){
                     enemyone.setVelocityX(enemyone.flipX ? 200 : -200);
                 }
             if(enemyone.anims.currentFrame.index === 4){
-                enemyone.data.list.AtkCollide = true
-
-                enemyone.setSize(100,56)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },50)
+                openEnemyHitbox(enemyone, 100, 56, 5);                      // 1 image (100 ms)
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -4076,24 +4078,11 @@ function enemyAttack(enemyone, currentArrow){
         }
         if('attackBoss' === enemyone.anims.currentAnim.key){                                              //attack Boss
             if(enemyone.anims.currentFrame.index === 6){
-                enemyone.data.list.AtkCollide = true
-
-                enemyone.setSize(160,73)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(30,73);
-                    enemyone.data.list.AtkCollide = false;
-                },50)
+                openEnemyHitbox(enemyone, 160, 73, 7);                      // 1 image (100 ms)
             }
             if(enemyone.anims.currentFrame.index === 14){
-                enemyone.data.list.AtkCollide = true
                 enemyone.data.list.IsInvulnerable = false
-                enemyone.setSize(170,73)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(30, 73)
-                    enemyone.data.list.AtkCollide = false
-                },50)
+                openEnemyHitbox(enemyone, 170, 73, 15);                     // 1 image (100 ms)
             }
             if(enemyone.anims.currentFrame.index <= 4){ 
                 enemyone.data.list.IsInvulnerable = true
@@ -4129,14 +4118,7 @@ function enemyAttackTwo(enemyone){
                 enemyone.setVelocityY(0); 
             }
             if(enemyone.anims.currentFrame.index == 8 ){
-                enemyone.data.list.AtkCollide = true
-
-                enemyone.setSize(100,56)
-                setTimeout(()=>{
-                    if(!enemyone.active){ return; }   // ennemi détruit entre-temps
-                    enemyone.setSize(24,56)
-                    enemyone.data.list.AtkCollide = false
-                },50)
+                openEnemyHitbox(enemyone, 100, 56, 9);                      // 1 image (125 ms : 8 i/s)
             }
             if(enemyone.anims.currentFrame.index <= 10 ){
                     enemyone.setVelocityX(enemyone.flipX ? 800 : -800);
