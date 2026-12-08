@@ -4351,11 +4351,23 @@ function lastPoseStart(anim){                   // index (1 = première image) o
     return i + 1;
 }
 function enemyOnGround(enemy){
+    if(!enemy.body){ return true; }                 // corps déjà retiré (mort au sol)
     return enemy.body.blocked.down || enemy.body.touching.down;
 }
-function holdLandingPose(enemy){
+// MORT : même règle pour l'animation 'fall'. La pose allongée est celle qui termine l'animation 'eject' du
+// même ennemi ; on cherche où elle commence dans 'fall' (les boîtes n'en ont pas : rien à retenir).
+function deathGroundStart(enemy, anim){
+    var eject = enemy.scene.anims.get('eject' + enemy.data.list.type);
+    if(!eject){ return 0; }
+    var lying = eject.frames[eject.frames.length - 1].textureFrame;
+    for(var i = 0; i < anim.frames.length; i++){
+        if(anim.frames[i].textureFrame === lying){ return i + 1; }
+    }
+    return lastPoseStart(anim);
+}
+function holdLandingPose(enemy, start){
     var anim = enemy.anims.currentAnim;
-    var start = lastPoseStart(anim);
+    if(start === undefined){ start = lastPoseStart(anim); }
     if(enemy.anims.currentFrame.index === start && start > 1 && !enemyOnGround(enemy)){
         enemy.anims.pause(anim.frames[start - 2]);                  // reste sur la pose en l'air
         enemy.data.list.landingHold = anim.key;
@@ -4375,13 +4387,18 @@ function updateEjectLanding(enemy){
 }
 
 function enemyDie(enmyOne){
-    enmyOne.setBounce(0,0) 
-
     var animsName = 'fall'+enmyOne.data.list.type
+    // appelée à chaque image tant qu'il n'est pas mort : une animation mise en pause (en attente du sol)
+    // compte comme arrêtée pour Phaser, play() la relancerait depuis le début
+    if(enmyOne.data.list.landingHold === animsName){ return; }
+    enmyOne.setBounce(0,0)
+
     enmyOne.anims.play(animsName, true);
+    var groundStart = deathGroundStart(enmyOne, enmyOne.anims.currentAnim);
     setAnimListener(enmyOne, 'fall', ()=>{
         if(enmyOne.anims != undefined){
             if(animsName === enmyOne.anims.currentAnim.key){
+                if(groundStart > 0){ holdLandingPose(enmyOne, groundStart); }   // allongé seulement au sol
                 if(enmyOne.anims.currentFrame.index <= 3 &&
                     enmyOne.data.list.type != 'box'){
                     enmyOne.setVelocityX(enmyOne.flipX ? -75 : 75);
