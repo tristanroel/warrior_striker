@@ -2239,7 +2239,8 @@ function update(time, delta){
             player.data.list.Guard = false
         }
 
-        var attackPressed = Phaser.Input.Keyboard.JustDown(touchesAttack) || gamepadAttack === true;
+        var spacePressed = spaceAttackJustDown();
+        var attackPressed = Phaser.Input.Keyboard.JustDown(touchesAttack) || spacePressed || gamepadAttack === true;
         if(attackPressed && specialFired){
             // Ce J vient de terminer une manipulation spéciale : pas d'attaque normale en plus
             // (avant : counterMovePlayer prenait +1, ce qui décalait l'état de l'attaque spéciale,
@@ -5180,6 +5181,8 @@ var KEY_ACTION_LABELS = { LEFT: 'MOVE LEFT', RIGHT: 'MOVE RIGHT', UP: 'JUMP / UP
                           ATTACK: 'ATTACK', GUARD: 'GUARD', POTION: 'POTION' };
 var DEFAULT_KEY_BINDINGS = { LEFT: [81, 65], RIGHT: [68], UP: [90, 87], DOWN: [83], ATTACK: [74], GUARD: [73], POTION: [75] };
 var ARROW_KEYS = { LEFT: 37, RIGHT: 39, UP: 38, DOWN: 40 };
+var SPACE_KEY = 32;                                         // attaque, en plus de la touche choisie
+var spaceAttackKey = null;
 var PAUSE_KEY = 27;                                         // Échap
 // Échap, et touches du mode admin 0 à 5, 8, 9 (+ pavé numérique)
 var RESERVED_KEYS = [27, 48, 49, 50, 51, 52, 53, 56, 57, 96, 97, 98, 99, 100, 101, 104, 105];
@@ -5208,7 +5211,14 @@ function keyActionFor(code){
         if(keyBindings[KEY_ACTION_LIST[i]].indexOf(code) >= 0){ return KEY_ACTION_LIST[i]; }
     }
     for(var dir in ARROW_KEYS){ if(ARROW_KEYS[dir] === code){ return dir; } }
+    if(code === SPACE_KEY){ return 'ATTACK'; }                  // Espace = attaque (sauf si elle sert à une autre action)
     return undefined;
+}
+// Espace : vient d'être enfoncée et sert d'attaque (mêmes conditions que la touche d'attaque)
+function spaceAttackJustDown(){
+    if(!spaceAttackKey){ return false; }
+    var pressed = Phaser.Input.Keyboard.JustDown(spaceAttackKey);        // toujours lue (JustDown se consomme)
+    return pressed && touchesAttack.enabled && keyActionFor(SPACE_KEY) === 'ATTACK';
 }
 
 // Donne la touche 'code' à 'action'. Si elle servait à une autre action, celle-ci la perd ; si elle n'a
@@ -5248,6 +5258,7 @@ function applyKeyBindings(){
     });
     touchesGuard = kb.addKey(keyBindings.GUARD[0]);
     touchesAttack = kb.addKey(keyBindings.ATTACK[0]);
+    spaceAttackKey = kb.addKey(SPACE_KEY);
     all.push(touchesGuard);
     all.forEach(function(k){ k.enabled = true; });          // une touche a pu être désactivée quand elle servait à l'attaque
     touchesAttack.enabled = attackEnabled;
