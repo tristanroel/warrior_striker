@@ -4235,14 +4235,48 @@ function groundAhead(enemy, dir){
     }
     return false;
 }
+// Arrivé au bord en marchant vers le joueur : il recule de quelques pas (en lui faisant face), puis attend
+// en garde avant de pouvoir revenir (sinon il ferait des allers-retours sans fin). Une attaque l'interrompt.
+var LEDGE_RETREAT_DIST = 100;       // distance du recul (px)
+var LEDGE_RETREAT_MS = 1500;        // durée maximale du recul
+var LEDGE_WAIT_MS = 1500;           // attente en garde après le recul
+var LEDGE_RETREAT_MIN_SPEED = 90;   // px/s (les ennemis les plus lents reculent quand même)
+function enemyStance(enemy){
+    var stance = 'stance' + enemy.data.list.type;
+    if(enemy.scene.anims.exists(stance)){ enemy.anims.play(stance, true); }
+}
+function ledgeRetreat(enemy){       // renvoie true tant que le recul ou l'attente est en cours
+    var d = enemy.data.list;
+    if(!d.ledgeWaitUntil || nowTime >= d.ledgeWaitUntil){ return false; }
+    if(d.CounterMove !== 1){ d.ledgeRetreatUntil = 0; d.ledgeWaitUntil = 0; return false; }   // il attaque, recule...
+    var back = -d.ledgeDir;
+    var retreated = (enemy.x - d.ledgeEdgeX) * back;               // distance déjà parcourue depuis le bord
+    if(nowTime < d.ledgeRetreatUntil && retreated < LEDGE_RETREAT_DIST && groundAhead(enemy, back)){
+        var speed = Math.max(LEDGE_RETREAT_MIN_SPEED, d.randomValue * (d.speedMul || 1));
+        enemy.setVelocityX(back * speed);
+        enemy.anims.play('walk' + d.type, true);
+    }else{
+        if(d.ledgeRetreatUntil !== 0){                              // recul terminé : attente en garde
+            d.ledgeRetreatUntil = 0;
+            d.ledgeWaitUntil = nowTime + LEDGE_WAIT_MS;
+        }
+        enemy.setVelocityX(0);
+        enemyStance(enemy);
+    }
+    enemy.flipX = d.ledgeDir > 0;                                   // toujours tourné vers le précipice (le joueur)
+    return true;
+}
+
 // À appeler après l'IA de l'ennemi : bloque le pas de trop. Renvoie true s'il est arrêté au bord.
 function enemyAtLedge(enemy){
     var d = enemy.data.list;
     var b = enemy.body;
     if(!b || d.health <= 0 || LEDGE_STATES.indexOf(d.CounterMove) === -1 || !(b.blocked.down || b.touching.down)){
         d.ledgeX = null;
+        d.ledgeWaitUntil = 0;
         return false;
     }
+    if(ledgeRetreat(enemy)){ d.ledgeX = null; return true; }
     var vx = b.velocity.x;
     if(vx !== 0){
         var dir = vx > 0 ? 1 : -1;
@@ -4252,13 +4286,17 @@ function enemyAtLedge(enemy){
         if(d.ledgeX == null || d.ledgeDir !== dir){ d.ledgeX = enemy.x; d.ledgeDir = dir; }
         else if((enemy.x - d.ledgeX) * dir > 0){ enemy.x = d.ledgeX; }
         enemy.setVelocityX(0);
+        if(d.CounterMove === 1){                                    // il marchait vers le joueur : quelques pas en arrière
+            d.ledgeEdgeX = enemy.x;
+            d.ledgeRetreatUntil = nowTime + LEDGE_RETREAT_MS;
+            d.ledgeWaitUntil = d.ledgeRetreatUntil + LEDGE_WAIT_MS;
+            ledgeRetreat(enemy);
+            return true;
+        }
     }else if(d.ledgeX == null){
         return false;                                               // immobile, loin d'un bord
     }
-    if(d.CounterMove !== 2){                                        // en marche : pose de garde, pas de marche sur place
-        var stance = 'stance' + d.type;
-        if(enemy.scene.anims.exists(stance)){ enemy.anims.play(stance, true); }
-    }
+    if(d.CounterMove !== 2){ enemyStance(enemy); }                  // en marche : pose de garde, pas de marche sur place
     return true;
 }
 
