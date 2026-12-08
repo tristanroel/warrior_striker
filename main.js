@@ -147,6 +147,7 @@ var adminWaitRelease = false;          // après une bascule : attendre que les 
 var touchJumpHeld = false;             // bouton JUMP tactile maintenu (touch.js)
 var adminText, adminMessage;           // indicateur ADMIN (HUD) et message de bascule
 var runInvalid = false;                // une touche de test a servi pendant la course
+var runAdmin = false;                  // le mode admin a été actif pendant la partie : score non enregistré
 window.addEventListener('keydown', function(e){ adminHeldKeys[e.keyCode] = true; }, true);
 window.addEventListener('keyup', function(e){ delete adminHeldKeys[e.keyCode]; }, true);
 window.addEventListener('blur', function(){ adminHeldKeys = {}; touchJumpHeld = false; });
@@ -194,6 +195,8 @@ function applyHitboxDisplay(){
 
 function setAdminMode(on){
     adminMode = on;
+    if(on){ runAdmin = true; }                  // reste vrai jusqu'à la fin de la partie, même si on le désactive
+    else if(startGame){ runAdmin = false; }     // coupé avant le départ (accueil) : la partie comptera
     console.log('ADMIN MODE ' + (on ? 'ON' : 'OFF'));
     applyHitboxDisplay();
     if(adminText && adminText.active){ adminText.setVisible(on); }
@@ -419,6 +422,7 @@ function create(){
     runTime = 0;
     runFinished = false;
     runInvalid = false;
+    runAdmin = adminMode;               // nouvelle partie : enregistrée seulement si le mode admin est coupé
     goldenMarksPassed = 0;
     goldenQueued = 0;
     currentScene = this;
@@ -4612,13 +4616,14 @@ function addToBoard(category, name, value, flag){
 }
 
 // Le score entre au tableau HIGH SCORES (score > 0)
+// Une partie jouée (même un instant) en mode admin n'est enregistrée nulle part : ni tableau local, ni en ligne.
 function qualifiesForLeaderboard(score){
-    return score > 0 && qualifiesForBoard('score', score);
+    return !runAdmin && score > 0 && qualifiesForBoard('score', score);
 }
 
 // Le temps entre au tableau TIME ATTACK : boss vaincu
 function timeQualifies(){
-    return gameIsFinish === true && !runInvalid && runTime > 0 && qualifiesForBoard('time', runTime);
+    return !runAdmin && gameIsFinish === true && !runInvalid && runTime > 0 && qualifiesForBoard('time', runTime);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -4670,6 +4675,7 @@ function supabaseRequest(path, options){
 // Envoie les résultats de la partie (en plus de l'enregistrement local)
 function submitOnlineScores(name, flag){
     lastSubmitted = { score: null, time: null };
+    if(runAdmin){ return; }                         // partie en mode admin : rien n'est envoyé
     var rows = [];
     if(Score > 0){
         lastSubmitted.score = { name: name, value: Number(Score), flag: flag };
@@ -4942,7 +4948,7 @@ function finishTally(){
     Score += Money;                                     // si le décompte a été passé
     Money = 0;
     tallyText.setText(': 0');
-    if(Score > personalBest){
+    if(Score > personalBest && !runAdmin){              // partie en mode admin : pas de record
         localStorage.setItem('score', Score)
     }
     openEndScreen();
