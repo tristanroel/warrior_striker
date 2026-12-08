@@ -135,6 +135,66 @@ function touchJump(){                                  // bouton JUMP tactile = 
 }
 var pollGamepadStick = function(){};  // définie dans create(), appelée au début de update()
 
+// MODE ADMIN : maintenir ensemble SAUT + ATTAQUE + GARDE + POTION pendant 5 s (clavier, manette ou tactile)
+// l'active ou le désactive. Il rend les touches de test 9 / 8 (téléportations) et 0 (épée massive) ;
+// une course où elles servent ne compte plus pour le TIME ATTACK. Il reste actif jusqu'au rechargement de la page.
+var ADMIN_HOLD_MS = 5000;
+var adminMode = false;
+var adminHeldKeys = {};                // codes des touches enfoncées (vraies ou simulées par touch.js)
+var adminHoldStart = null;             // début de l'appui sur tous les boutons
+var adminWaitRelease = false;          // après une bascule : attendre que les boutons soient relâchés
+var touchJumpHeld = false;             // bouton JUMP tactile maintenu (touch.js)
+var adminText, adminMessage;           // indicateur ADMIN (HUD) et message de bascule
+var runInvalid = false;                // une touche de test a servi pendant la course
+window.addEventListener('keydown', function(e){ adminHeldKeys[e.keyCode] = true; }, true);
+window.addEventListener('keyup', function(e){ delete adminHeldKeys[e.keyCode]; }, true);
+window.addEventListener('blur', function(){ adminHeldKeys = {}; touchJumpHeld = false; });
+
+function adminActionHeld(action){
+    var codes = keyBindings[action].slice();
+    if(action === 'UP'){ codes.push(ARROW_KEYS.UP); }
+    return codes.some(function(c){ return adminHeldKeys[c] === true; });
+}
+function adminButtonsHeld(){
+    var actions = adminActionHeld('ATTACK') && adminActionHeld('GUARD') && adminActionHeld('POTION');
+    if(actions && (adminActionHeld('UP') || touchJumpHeld)){ return true; }       // clavier ou tactile
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for(var i = 0; i < pads.length; i++){                                          // manette : A, B, X, Y
+        var p = pads[i];
+        if(p && p.connected && [0, 1, 2, 3].every(function(b){ return p.buttons[b] && p.buttons[b].pressed; })){ return true; }
+    }
+    return false;
+}
+setInterval(function(){                                // indépendant des scènes : marche aussi en pause
+    if(!adminButtonsHeld()){ adminHoldStart = null; adminWaitRelease = false; return; }
+    if(adminWaitRelease){ return; }
+    var now = performance.now();
+    if(adminHoldStart === null){ adminHoldStart = now; return; }
+    if(now - adminHoldStart >= ADMIN_HOLD_MS){
+        adminWaitRelease = true;
+        setAdminMode(!adminMode);
+    }
+}, 100);
+
+function setAdminMode(on){
+    adminMode = on;
+    console.log('ADMIN MODE ' + (on ? 'ON' : 'OFF'));
+    if(adminText && adminText.active){ adminText.setVisible(on); }
+    if(adminMessage && adminMessage.active && currentScene){
+        adminMessage.setText(on ? 'ADMIN MODE ON\n9 : BOSS   8 : CASTLE   0 : BIG SWORD' : 'ADMIN MODE OFF');
+        adminMessage.setVisible(true).setAlpha(1);
+        currentScene.tweens.killTweensOf(adminMessage);
+        currentScene.tweens.add({ targets: adminMessage, alpha: 0, delay: 2200, duration: 600,
+            onComplete: function(){ adminMessage.setVisible(false); } });
+    }
+}
+
+// la course ne compte plus pour le TIME ATTACK (chrono en rouge, * au décompte)
+function invalidateRun(){
+    runInvalid = true;
+    if(chronoText && chronoText.active){ chronoText.setColor(css(PALETTE.red)); }
+}
+
 // Bouton 'index' de la manette enfoncé ? (disposition standard : 0 A, 1 B, 2 X, 3 Y, 12-15 croix)
 function padPressed(index){
     return theGamePad !== null && theGamePad.buttons[index] !== undefined && theGamePad.buttons[index].pressed;
@@ -340,6 +400,7 @@ function create(){
     runStartTime = null;
     runTime = 0;
     runFinished = false;
+    runInvalid = false;
     goldenMarksPassed = 0;
     goldenQueued = 0;
     currentScene = this;
@@ -905,6 +966,41 @@ function create(){
     touchesAttack = null;
     applyKeyBindings();
     touchesAttack.enabled = false;
+
+    // MODE ADMIN (voir setAdminMode) : téléportations. resetBlockCounter et goldenMarksPassed prennent la valeur
+    // qu'ils ont à cet endroit dans une partie normale, pour que la suite du niveau se déroule de la même façon.
+    adminText = this.add.text(730, 264, 'ADMIN', { fontFamily: 'PixelFont', fontSize: '12px', color: css(PALETTE.red) })
+        .setScrollFactor(0, 0).setDepth(30).setVisible(adminMode);
+    adminMessage = this.add.text(750, 330, '', { fontFamily: 'PixelFont', fontSize: '16px', color: '#ffffff', align: 'center',
+        stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setScrollFactor(0, 0).setDepth(30).setVisible(false);
+    var teleportPlayer = function(x, y, resetCount, goldenMarks, label){
+        if(!adminMode || theBossIsHere || GameOver){ return; }   // évite de détruire le boss déjà présent
+        while(startGame){ startGameEvent(); }               // tableau des scores / écran titre : lance la partie
+        hittableObject.clear(true, true);                   // comme en passant un bloc reset
+        resetBlockCounter = resetCount;
+        goldenMarksPassed = goldenMarks;                    // pas d'ennemis dorés en file d'attente
+        goldenQueued = 0;
+        invalidateRun();
+        player.setPosition(x, y);
+        player.setVelocity(0, 0);
+        spawnDetector.body.position.x = player.x - 390;
+        spawnDetector.body.position.y = player.y - 240;
+        console.log('ADMIN : téléportation ' + label);
+    };
+    // Touche 9 : juste avant l'entrée de l'arène du boss. Le boss apparaît sur le spawner ItemOne de la
+    // tuile (577, 26), seulement si resetBlockCounter >= 5. On met le compteur à 4 : le bloc reset de
+    // l'entrée (tuile 563, 24) le fait passer à 5, puis le boss apparaît quand on avance dans l'arène.
+    var teleportToBoss = function(){ teleportPlayer(40100, 1790, 4, 3, 'devant le boss'); };
+    // Touche 8 : dans le château, juste après l'entrée (sol à y = 1800). Dans une partie normale, on y
+    // arrive après 2 blocs reset (x 10960 et 18232) et 2 quarts du parcours.
+    var teleportToCastle = function(){ teleportPlayer(22600, 1700, 2, 2, 'dans le château'); };
+    this.input.keyboard.on('keydown-NINE', teleportToBoss);
+    this.input.keyboard.on('keydown-NUMPAD_NINE', teleportToBoss);
+    this.input.keyboard.on('keydown-EIGHT', teleportToCastle);
+    this.input.keyboard.on('keydown-NUMPAD_EIGHT', teleportToCastle);
+    // touche 0 : épée massive (activer / désactiver)
+    this.input.keyboard.on('keydown-ZERO', toggleBigSword);
+    this.input.keyboard.on('keydown-NUMPAD_ZERO', toggleBigSword);
 
     // ===============================================================================================
     // ENTRÉES UNIFIÉES CLAVIER + MANETTE
@@ -3695,6 +3791,13 @@ function applyControlHelpDevice(){
     if(controlHelp.texture.key !== wanted){ controlHelp.setTexture(wanted, controlHelp.frame.name); }
 }
 
+// Touche 0 (mode admin) : bascule l'épée massive ; la course n'est alors plus valable pour le TIME ATTACK
+function toggleBigSword(){
+    if(!adminMode){ return; }
+    setBigSword(!bigSword);
+    if(bigSword){ invalidateRun(); }
+}
+
 function setBigSword(on){
     bigSword = on;
     if(bigSword){
@@ -4487,7 +4590,7 @@ function qualifiesForLeaderboard(score){
 
 // Le temps entre au tableau TIME ATTACK : boss vaincu
 function timeQualifies(){
-    return gameIsFinish === true && runTime > 0 && qualifiesForBoard('time', runTime);
+    return gameIsFinish === true && !runInvalid && runTime > 0 && qualifiesForBoard('time', runTime);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -4544,7 +4647,7 @@ function submitOnlineScores(name, flag){
         lastSubmitted.score = { name: name, value: Number(Score), flag: flag };
         rows.push({ category: 'score', name: name, value: Number(Score), flag: flag });
     }
-    if(gameIsFinish === true && runTime > 0){
+    if(gameIsFinish === true && !runInvalid && runTime > 0){
         lastSubmitted.time = { name: name, value: Math.round(runTime), flag: flag };
         rows.push({ category: 'time', name: name, value: Math.round(runTime), flag: flag });
     }
@@ -4792,7 +4895,7 @@ function startTally(time){
     tallyIcon.setVisible(true);
     tallyText.setVisible(true);
     if(gameIsFinish){                                   // victoire : temps de la course
-        tallyTimeText.setText('TIME ' + formatTime(runTime)).setVisible(true);
+        tallyTimeText.setText('TIME ' + formatTime(runTime) + (runInvalid ? ' *' : '')).setVisible(true);
     }
 }
 
@@ -4961,7 +5064,7 @@ var KEY_ACTION_LABELS = { LEFT: 'MOVE LEFT', RIGHT: 'MOVE RIGHT', UP: 'JUMP / UP
 var DEFAULT_KEY_BINDINGS = { LEFT: [81, 65], RIGHT: [68], UP: [90, 87], DOWN: [83], ATTACK: [74], GUARD: [73], POTION: [75] };
 var ARROW_KEYS = { LEFT: 37, RIGHT: 39, UP: 38, DOWN: 40 };
 var PAUSE_KEY = 27;                                         // Échap
-var RESERVED_KEYS = [27];                                   // Échap (options)
+var RESERVED_KEYS = [27, 48, 56, 57, 96, 104, 105];         // Échap, et touches du mode admin 0 / 8 / 9 (+ pavé numérique)
 var keyBindings = loadKeyBindings();
 
 function copyBindings(src){

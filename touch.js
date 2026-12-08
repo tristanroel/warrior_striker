@@ -149,7 +149,10 @@
         root = el('div', '', document.body);
         root.id = 'touch-ui';
         buildDpad();
-        makeButton('tb-jump', 'JUMP', function(){ if(typeof touchJump === 'function'){ touchJump(); } });   // = A manette
+        makeButton('tb-jump', 'JUMP', function(){                                                  // = A manette
+            window.touchJumpHeld = true;                                                           // (mode admin : boutons maintenus)
+            if(typeof touchJump === 'function'){ touchJump(); }
+        }, function(){ window.touchJumpHeld = false; });
         makeKeyButton('tb-attack', 'ATTACK', 'ATTACK');
         makeKeyButton('tb-guard', 'GUARD', 'GUARD');
         makeKeyButton('tb-potion', 'POTION', 'POTION');
