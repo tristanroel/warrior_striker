@@ -297,6 +297,8 @@ var theBossIsHere;
 var dealMode;
 var Item;
 var itembar;          // icône de la potion dans le HUD (frame 11 : vide, 12 : potion en réserve)
+var groundLayer;      // calque 'Ground' (le calque 'CrossGround' est CrossPlatform)
+var dieLayer;         // calque 'DieTiles' (eau mortelle)
 
 var Coin;  
 var skyBg; 
@@ -484,6 +486,7 @@ function create(){
     const ClimbTile       = createLevelLayer('VerticalClimb',    true,  false);
     const ResetTile       = createLevelLayer('Reset',            true,  true);
     const DieTile         = createLevelLayer('DieTiles',         true,  true);
+    dieLayer = DieTile;
     const Spawner         = createLevelLayer('Spawners',         true,  false);
     const SpawnerCrossBow = createLevelLayer('SpawnersCrossBow', true,  false);
     const SpawnerAssassin = createLevelLayer('SpawnersAssassin', true,  false);
@@ -495,6 +498,7 @@ function create(){
     const SpawnerItemTwo  = createLevelLayer('ItemTwo',          true,  false);
     createLevelLayer('Fond', false, true);
     const newPlatform     = createLevelLayer('Ground',           true,  true);
+    groundLayer = newPlatform;                          // bords des précipices (enemyAtLedge)
     CrossPlatform         = createLevelLayer('CrossGround',      true,  true);
     createLevelLayer('Decors', false, true).setDepth(1);
     plantedSword = addPlantedSword(this, newPlatform);  // épée massive plantée dans le sol, au début du niveau
@@ -2033,6 +2037,7 @@ function update(time, delta){
                         //do nothing
                         break;
                 }
+                enemyAtLedge(currentEnemy);                                 // s'arrête au bord d'un précipice
 
                 if(currentEnemy.data.list.EnemyIsDie === true)                                              // Delete Enemies 
                 {
@@ -4204,6 +4209,58 @@ function createArrow(enemy){                                                    
     }
 }
 
+
+// BORD D'UN PRÉCIPICE : un ennemi au sol qui marche, recule ou attaque s'arrête au bord du vide (ou de l'eau).
+// On regarde juste devant ses pieds, dans le sens où il va, en descendant : la première tuile trouvée décide.
+// Sol (Ground / CrossGround) : il continue (une marche ou une plateforme plus basse, il peut en descendre).
+// Eau mortelle (DieTiles), ou rien jusqu'à LEDGE_DEPTH px : précipice, il s'arrête.
+var LEDGE_DEPTH = 432;              // 6 tuiles
+var LEDGE_STATES = [1, 2, 5];       // marche vers le joueur, attaque, recule
+function tileKindAt(x, y){
+    var tile = dieLayer && dieLayer.getTileAtWorldXY(x, y);
+    if(tile && tile.collides){ return 'die'; }
+    var layers = [groundLayer, CrossPlatform];
+    for(var i = 0; i < layers.length; i++){
+        tile = layers[i] && layers[i].getTileAtWorldXY(x, y);
+        if(tile && tile.collides){ return 'ground'; }
+    }
+    return null;
+}
+function groundAhead(enemy, dir){
+    var b = enemy.body;
+    var x = b.center.x + dir * (b.halfWidth + 6);
+    for(var dy = 8; dy <= LEDGE_DEPTH; dy += 24){
+        var kind = tileKindAt(x, b.bottom + dy);
+        if(kind){ return kind === 'ground'; }
+    }
+    return false;
+}
+// À appeler après l'IA de l'ennemi : bloque le pas de trop. Renvoie true s'il est arrêté au bord.
+function enemyAtLedge(enemy){
+    var d = enemy.data.list;
+    var b = enemy.body;
+    if(!b || d.health <= 0 || LEDGE_STATES.indexOf(d.CounterMove) === -1 || !(b.blocked.down || b.touching.down)){
+        d.ledgeX = null;
+        return false;
+    }
+    var vx = b.velocity.x;
+    if(vx !== 0){
+        var dir = vx > 0 ? 1 : -1;
+        if(groundAhead(enemy, dir)){ d.ledgeX = null; d.ledgeDir = 0; return false; }
+        // précipice devant : pas un pixel de plus (la vitesse est remise à chaque image d'animation,
+        // on ramène donc aussi la position au bord si un pas a été fait entre-temps)
+        if(d.ledgeX == null || d.ledgeDir !== dir){ d.ledgeX = enemy.x; d.ledgeDir = dir; }
+        else if((enemy.x - d.ledgeX) * dir > 0){ enemy.x = d.ledgeX; }
+        enemy.setVelocityX(0);
+    }else if(d.ledgeX == null){
+        return false;                                               // immobile, loin d'un bord
+    }
+    if(d.CounterMove !== 2){                                        // en marche : pose de garde, pas de marche sur place
+        var stance = 'stance' + d.type;
+        if(enemy.scene.anims.exists(stance)){ enemy.anims.play(stance, true); }
+    }
+    return true;
+}
 
 // CHUTE D'UNE PLATEFORME : un ennemi libre (debout, qui marche ou recule) qui tombe joue sa pose en l'air.
 // Renvoie true tant qu'il tombe : son IA attend alors l'atterrissage (il garde son élan horizontal).
