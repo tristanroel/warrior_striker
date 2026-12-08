@@ -423,6 +423,7 @@ function create(){
     runFinished = false;
     runInvalid = false;
     runAdmin = adminMode;               // nouvelle partie : enregistrée seulement si le mode admin est coupé
+    playerLandingHold = null;
     goldenMarksPassed = 0;
     goldenQueued = 0;
     currentScene = this;
@@ -2117,7 +2118,8 @@ function update(time, delta){
             counterMovePlayer = 999;            // boss vaincu : plus de déplacement, de saut ni d'attaque
             player.setVelocityX(0);             // (la gravité reste active : s'il était en l'air, il retombe sur place)
         }else{
-            player.anims.play('knockBack', true);
+            // pas de play() pendant la retenue : une animation en pause compte comme arrêtée et repartirait
+            if(!updatePlayerLyingPose()){ player.anims.play('knockBack', true); }
             counterMovePlayer = 999;
             player.data.list.health = 0;
         }
@@ -2952,6 +2954,7 @@ function KnockBack(){                                                           
                 player.setGravity(0, 0);
                 return;
             }
+            if(player.data.list.health <= 0){ holdPlayerLyingPose(); }   // allongé seulement au sol
             if(player.anims.currentFrame.index <=5){
                 if(player.flipX === true){
                     player.setVelocityX(400)
@@ -4371,7 +4374,34 @@ function holdLandingPose(enemy, start){
     if(enemy.anims.currentFrame.index === start && start > 1 && !enemyOnGround(enemy)){
         enemy.anims.pause(anim.frames[start - 2]);                  // reste sur la pose en l'air
         enemy.data.list.landingHold = anim.key;
+        enemy.data.list.landingHoldSince = nowTime;
     }
+}
+// Sécurité : s'il ne touche jamais le sol (chute dans le vide), l'animation repart quand même
+var LANDING_HOLD_MAX_MS = 2000;
+function landingHoldOver(grounded, since){
+    return grounded || nowTime - since >= LANDING_HOLD_MAX_MS;
+}
+
+// HÉROS : à sa mort (animation 'knockBack'), la pose allongée (dernière pose) n'apparaît qu'une fois au sol.
+var playerLandingHold = null;       // moment où l'animation a été retenue, ou null
+function holdPlayerLyingPose(){
+    var anim = player.anims.currentAnim;
+    var start = lastPoseStart(anim);
+    if(player.anims.currentFrame.index === start && !(player.body.blocked.down || player.body.touching.down)){
+        player.anims.pause(anim.frames[start - 2]);
+        player.setGravityX(0);                                      // l'envol horizontal s'arrête, il retombe
+        playerLandingHold = nowTime;
+    }
+}
+function updatePlayerLyingPose(){   // renvoie true tant que l'animation est retenue
+    if(playerLandingHold === null){ return false; }
+    if(landingHoldOver(player.body.blocked.down || player.body.touching.down, playerLandingHold)){
+        playerLandingHold = null;
+        player.anims.resume();
+        return false;
+    }
+    return true;
 }
 function updateEjectLanding(enemy){
     var hold = enemy.data.list.landingHold;
@@ -4380,7 +4410,7 @@ function updateEjectLanding(enemy){
         enemy.data.list.landingHold = false;                                // play() a déjà levé la pause
         return;
     }
-    if(enemyOnGround(enemy)){
+    if(landingHoldOver(enemyOnGround(enemy), enemy.data.list.landingHoldSince)){
         enemy.data.list.landingHold = false;
         enemy.anims.resume();                                       // l'image suivante est la pose au sol
     }
