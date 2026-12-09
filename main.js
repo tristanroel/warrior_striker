@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.54';
+var GAME_VERSION = '0.55';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -2019,7 +2019,7 @@ function update(time, delta){
             }
 
                 if(currentEnemy.data.list.health <= 0 ){
-                    if(enemyCanDie === true){
+                    if(enemyCanDie === true || enemyIsLying(currentEnemy)){     // allongé à 0 PV : meurt sans se relever
                         currentEnemy.data.list.CounterMove = 4
                     }else{
                     }
@@ -4535,23 +4535,62 @@ function updateEjectLanding(enemy){
     }
 }
 
-// ÉJECTION : s'il retombe au sol avant d'arriver à la pose allongée, il passe directement à cette pose
-// (la fin de l'animation se joue ensuite normalement : il reste allongé puis se relève).
+// ÉJECTION et MORT : s'il retombe au sol avant d'arriver à la pose allongée, il passe directement à cette pose.
+// Éjection : la fin de l'animation se joue ensuite normalement (il reste allongé puis se relève).
+// Mort : une fois allongé au sol, il perd sa boîte de collision (removeDeadEnemyBody).
 function snapEjectToLyingPose(enemy){
     var anim = enemy.anims.currentAnim;
-    if(!anim || anim.key !== 'eject' + enemy.data.list.type || enemy.data.list.CounterMove !== 77){ return; }
-    if(enemy.data.list.landingHold || !enemy.anims.isPlaying){ return; }   // déjà retenue en l'air (holdLandingPose)
-    if(!enemyOnGround(enemy)){
-        enemy.data.list.ejectAirborne = true;                       // a bien décollé
+    if(!anim){ return; }
+    var d = enemy.data.list;
+    var start, flag;
+    if(anim.key === 'eject' + d.type && d.CounterMove === 77){
+        start = lastPoseStart(anim);
+        flag = 'ejectAirborne';
+    }else if(anim.key === 'fall' + d.type && d.type !== 'box' && d.CounterMove === 4){
+        start = deathGroundStart(enemy, anim);
+        flag = 'deathAirborne';
+        if(start <= 0){ return; }
+    }else{
         return;
     }
-    if(!enemy.data.list.ejectAirborne){ return; }                   // début de l'éjection, pas encore en l'air
-    enemy.data.list.ejectAirborne = false;
-    var start = lastPoseStart(anim);
-    if(enemy.anims.currentFrame.index < start){
+    if(d.landingHold || !enemy.anims.isPlaying){ return; }          // déjà retenue en l'air (holdLandingPose)
+    if(flag === 'deathAirborne' && d.deathBodyGone){ return; }
+    if(!enemyOnGround(enemy)){
+        d[flag] = true;                                             // a bien décollé
+        return;
+    }
+    if(d[flag] && enemy.anims.currentFrame.index < start){          // retombé avant la pose allongée
         enemy.anims.setCurrentFrame(anim.frames[start - 1]);
         enemy.setBounce(0, 0);                                      // pas de rebond une fois allongé
         enemy.setVelocity(0, 0);
+    }
+    d[flag] = false;
+    if(flag === 'deathAirborne' && enemy.anims.currentFrame.index >= start){
+        removeDeadEnemyBody(enemy);                                 // mort et allongé au sol
+    }
+}
+
+// Allongé au sol : pose allongée de l'éjection ou de la chute de mort, et pas retenu en l'air
+function enemyIsLying(enemy){
+    var anim = enemy.anims.currentAnim;
+    var d = enemy.data.list;
+    if(!anim || d.type === 'box' || d.landingHold || !enemyOnGround(enemy)){ return false; }
+    if(anim.key === 'eject' + d.type){ return enemy.anims.currentFrame.index >= lastPoseStart(anim); }
+    if(anim.key === 'fall' + d.type){
+        var start = deathGroundStart(enemy, anim);
+        return start > 0 && enemy.anims.currentFrame.index >= start;
+    }
+    return false;
+}
+
+// Ennemi mort allongé : plus de boîte de collision (ni coups, ni contact avec le joueur), il ne bouge plus
+function removeDeadEnemyBody(enemy){
+    if(enemy.data.list.deathBodyGone){ return; }
+    enemy.data.list.deathBodyGone = true;
+    enemy.data.list.AtkCollide = false;
+    if(enemy.body){
+        enemy.setVelocity(0, 0);
+        enemy.body.destroy();
     }
 }
 
@@ -4562,6 +4601,20 @@ function enemyDie(enmyOne){
     if(enmyOne.data.list.landingHold === animsName){ return; }
     enmyOne.setBounce(0,0)
 
+    var current = enmyOne.anims.currentAnim;
+    if(!current || current.key !== animsName){                      // début de la mort
+        var wasLying = enemyIsLying(enmyOne);
+        enmyOne.data.list.deathAirborne = false;
+        enmyOne.data.list.deathBodyGone = false;
+        var fallAnim = enmyOne.scene.anims.get(animsName);
+        var lyingStart = fallAnim ? deathGroundStart(enmyOne, fallAnim) : 0;
+        if(wasLying && lyingStart > 0){                             // déjà allongé : il reste allongé
+            enmyOne.anims.play({ key: animsName, startFrame: lyingStart - 1 }, true);
+            removeDeadEnemyBody(enmyOne);
+        }else{
+            enmyOne.anims.play(animsName, true);
+        }
+    }
     enmyOne.anims.play(animsName, true);
     var groundStart = deathGroundStart(enmyOne, enmyOne.anims.currentAnim);
     setAnimListener(enmyOne, 'fall', ()=>{
