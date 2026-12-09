@@ -1790,6 +1790,7 @@ function update(time, delta){
     pollGamepadDevice();                                        // aides : clavier ou manette
     updateOptionsHint();                                        // écran d'accueil : Échap / Start pour les options
     var specialFired = resolveSpecialCombos();                  // attaques spéciales (clavier et manette)
+    checkPhoenixSlash();                                        // Phoenix Slash interrompu : le joueur redevient libre
 
     // FIN DU COMBO : plus de COMBO_WINDOW_MS sans toucher d'ennemi -> les points du combo sont encaissés.
     // (avant : le combo s'arrêtait dès que le joueur restait immobile une seule frame)
@@ -2579,8 +2580,27 @@ function attackJump(){                                                          
         }
     });
 }
+// Fin du Phoenix Slash : le joueur redevient libre. 'Au sol' est relu sur le corps physique : sinon il pouvait
+// rester marqué en l'air une fois posé (ni animation d'attente, ni saut : figé dans la pose d'atterrissage).
+function endPhoenixSlash(){
+    counterMovePlayer = 0;
+    attackinground = false;
+    attackintheair = false;
+    player.data.list.Eject = 0;
+    colideATK.setX(-99);
+    if(player.body.blocked.down || player.body.touching.down){ playerInGround = true; }
+}
+// Sécurité, à chaque image : Phoenix Slash en cours mais son animation a été remplacée -> il se termine
+function checkPhoenixSlash(){
+    if(counterMovePlayer === PHOENIX_SLASH_STATE && player.anims.currentAnim &&
+       player.anims.currentAnim.key !== 'specialAirSlash'){
+        endPhoenixSlash();
+    }
+}
+
 function powerAttackJump(){                                                                                 //PowerAttackJump
         spevalue = player.data.list.special = player.data.list.special - 2;
+        player.setGravity(0, 0);                        // une attaque interrompue (Tornado, Ultra...) a pu changer la gravité
         player.anims.play('specialAirSlash', true);
         swordAir.play();
         if(rageMode === false){
@@ -2636,11 +2656,8 @@ function powerAttackJump(){                                                     
                     player.setVelocityY(1200)
                 }
                 if(player.anims.currentFrame.index >= 16){
-                    counterMovePlayer = 0; 
-                    attackinground = false;
-                    player.data.list.Eject = 0;
-                    colideATK.setX(-99)
-                ;}
+                    endPhoenixSlash();
+                }
             }
         });
 
