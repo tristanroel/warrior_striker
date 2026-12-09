@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.60';
+var GAME_VERSION = '0.61';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -5140,6 +5140,34 @@ var boardCategory = 'score';
 var boardData = [];
 var boardPhaseStart = null, boardEndReachedAt = null;
 
+// TEXTE À CHASSE FIXE pour le tableau des scores : PixelFont n'a pas tous ses caractères de la même largeur
+// (1, 7, -, . et : sont plus étroits) ; chaque caractère est centré dans une case de BOARD_CELL_W px.
+// Même interface que les textes Phaser utilisés par renderBoard (setText, setY, setColor, setAlpha, setVisible).
+var BOARD_CELL_W = 21;              // largeur des caractères larges de PixelFont en 28px
+function createMonoText(scene, x, cells, size, alignRight){
+    var glyphs = [];
+    for(var i = 0; i < cells; i++){
+        glyphs.push(scene.add.text(0, 0, '', { fontFamily: 'PixelFont', fontSize: size, color: '#ffffff' })
+            .setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5));
+    }
+    var mono = { text: '', shown: true };
+    var layout = function(){
+        var n = Math.min(mono.text.length, cells);
+        var left = alignRight ? x - n * BOARD_CELL_W : x;
+        glyphs.forEach(function(g, k){
+            var used = k < n;
+            if(used){ g.setText(mono.text.charAt(k)).setX(left + (k + 0.5) * BOARD_CELL_W); }
+            g.setVisible(mono.shown && used);
+        });
+    };
+    mono.setText = function(t){ t = String(t); if(t !== mono.text){ mono.text = t; layout(); } return mono; };
+    mono.setY = function(y){ glyphs.forEach(function(g){ g.setY(y); }); return mono; };
+    mono.setColor = function(c){ glyphs.forEach(function(g){ g.setColor(c); }); return mono; };
+    mono.setAlpha = function(a){ glyphs.forEach(function(g){ g.setAlpha(a); }); return mono; };
+    mono.setVisible = function(v){ if(v !== mono.shown){ mono.shown = v; layout(); } return mono; };
+    return mono;
+}
+
 function createScoreBoardUI(scene){
     var style = function(size, color){ return { fontFamily: 'PixelFont', fontSize: size, color: color || '#ffffff' }; };
     // fond : avant-dernière frame de controlHelp.png (comme le menu des options)
@@ -5150,10 +5178,10 @@ function createScoreBoardUI(scene){
     var poolSize = Math.ceil((BOARD_BOTTOM - BOARD_TOP) / BOARD_ROW_H) + 2;
     for(var i = 0; i < poolSize; i++){
         scoreBoardRows.push({
-            rank:  scene.add.text(570, 0, '', style('28px')).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5),
+            rank:  createMonoText(scene, 570, 5, '28px', true),             // jusqu'à "1000."
             flag:  scene.add.sprite(595, 0, 'flags', 0).setScale(2).setScrollFactor(0,0).setDepth(5),
-            name:  scene.add.text(618, 0, '', style('28px')).setScrollFactor(0,0).setDepth(5),
-            value: scene.add.text(980, 0, '', style('28px')).setOrigin(1, 0).setScrollFactor(0,0).setDepth(5),
+            name:  createMonoText(scene, 618, NAME_MAX_LENGTH, '28px', false),
+            value: createMonoText(scene, 980, 9, '28px', true),             // score ou temps (--:--.--)
         });
     }
     scoreBoardHint = scene.add.text(750, 610, 'PRESS ' + hintAttack(), style('20px')).setOrigin(0.5, 0).setScrollFactor(0,0).setDepth(5);
@@ -5222,7 +5250,7 @@ function renderBoard(offset){
         var e = boardData[index];
         var color = (index === highlight) ? css(PALETTE.gold) : '#ffffff';
         row.rank.setText((index + 1) + '.').setY(y).setColor(color).setAlpha(alpha);
-        row.name.setText(e ? e.name : '----------').setY(y).setColor(color).setAlpha(alpha);
+        row.name.setText(e ? e.name : '-----').setY(y).setColor(color).setAlpha(alpha);
         var value = e ? (field === 'time' ? formatTime(e.time) : String(e.score)) : (field === 'time' ? '--:--.--' : '0');
         row.value.setText(value).setY(y).setColor(color).setAlpha(alpha);
         var hasFlag = e && typeof e.flag === 'number' && e.flag >= 0 && e.flag < FLAG_COUNT;
