@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.58';
+var GAME_VERSION = '0.59';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -669,6 +669,8 @@ function create(){
     text.setDepth(2);
     funText.setDepth(2);
     comboPointsText = this.add.text(850,295,'',{ fontFamily : 'PixelFont', color: css(PALETTE.gold)}).setScrollFactor(0,0).setDepth(2);
+    comboSpecialsText = this.add.text(850,335,'',{ fontFamily : 'PixelFont', color: css(PALETTE.gold)}).setScrollFactor(0,0).setDepth(2);
+    comboSpecials = [];
     scoreText.setDepth(2);
     personalBestText.setDepth(2);
     comboText.setDepth(2);
@@ -1843,6 +1845,7 @@ function update(time, delta){
             comboText.setAlpha(comboAlpha);
             funText.setAlpha(comboAlpha);
             comboPointsText.setAlpha(comboAlpha);
+            comboSpecialsText.setAlpha(comboAlpha);
         }
     }
 
@@ -1876,8 +1879,11 @@ function update(time, delta){
         comboText.setVisible(false);
         funText.setVisible(false);
         comboPointsText.setVisible(false);
+        comboSpecialsText.setVisible(false);
     }
     if(comboValue >= 1){
+        comboSpecialsText.setText(comboSpecials.slice(-COMBO_SPECIALS_SHOWN).join('\n'));
+        comboSpecialsText.setVisible(true);
         comboText.setVisible(true);
         funText.setVisible(true);
         var pendingPoints = comboPoints(comboValue);                                 // points du combo en cours
@@ -4686,7 +4692,7 @@ function showEnemyName(enemy){
 }
 
 // Points bonus de l'attaque spéciale en cours, une seule fois, au premier ennemi qu'elle touche
-function awardSpecialBonus(enemy){
+function awardSpecialBonus(){
     if(specialBonusPending === null){ return; }
     if(specialBonusPending !== counterMovePlayer){              // l'attaque est finie sans rien toucher
         specialBonusPending = null;
@@ -4695,12 +4701,12 @@ function awardSpecialBonus(enemy){
     var bonus = SPECIAL_BONUS[specialBonusPending];
     specialBonusPending = null;
     Score = Score + bonus.points;
-    var bonusText = currentScene.add.text(enemy.x, enemy.y - 90, bonus.name + '  +' + bonus.points,
-        { fontFamily: 'PixelFont', fontSize: '20px', color: css(PALETTE.gold), stroke: '#000000', strokeThickness: 4 })
-        .setOrigin(0.5).setDepth(1);
-    currentScene.tweens.add({ targets: bonusText, y: bonusText.y - 60, alpha: 0, delay: 300, duration: 1100,
-        onComplete: function(){ bonusText.destroy(); } });
+    comboSpecials.push(bonus.name + ' +' + bonus.points);       // affiché sous le combo, en haut à droite
 }
+// Attaques spéciales du combo en cours (les COMBO_SPECIALS_SHOWN dernières), sous le compteur de combo
+var COMBO_SPECIALS_SHOWN = 3;
+var comboSpecials = [];
+var comboSpecialsText = null;
 
 function collisionAtkEnemies(htblObjct,atk){
 
@@ -4731,7 +4737,7 @@ function collisionAtkEnemies(htblObjct,atk){
     hitEffects(htblObjct);
     if(htblObjct.data.list.type != 'box'){
         showEnemyName(htblObjct);
-        awardSpecialBonus(htblObjct);
+        awardSpecialBonus();
     }
 
     if(htblObjct.data.list.type != 'box'){
@@ -4902,6 +4908,7 @@ function comboPoints(hits){
 }
 function setCombo(){
     Score = Score + comboPoints(comboValue);
+    comboSpecials = [];                                 // nouvelle série : plus d'attaques spéciales listées
     return comboValue = 0
 }
 // Marchand posé sur un spawner ItemOne (spawnX, spawnY : position du spawner)
