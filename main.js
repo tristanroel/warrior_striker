@@ -1,3 +1,7 @@
+// VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
+var GAME_VERSION = '0.52';
+var GAME_VERSION_DATE = '09.12.26';
+
 var configuration = {
     type: Phaser.AUTO,
     pixelArt : true,
@@ -628,7 +632,7 @@ function create(){
 
     // TEXT
 
-    text = this.add.text(395,650, 'version : O.51 | 24.12.22     t.roel' , {fontFamily : 'PixelFont'}).setScrollFactor(0,0);
+    text = this.add.text(395,650, 'version : ' + GAME_VERSION + ' | ' + GAME_VERSION_DATE + '     t.roel' , {fontFamily : 'PixelFont'}).setScrollFactor(0,0);
     personalBestText = this.add.text(730,227,'YOUR BEST : 0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
     scoreText = this.add.text(960,227, 'SCORE : 0',{ fontFamily : 'PixelFont'}).setScrollFactor(0,0);
     gameOverText = this.add.text(682,530, '', { fontFamily : 'PixelFont', fontSize : '40px'}).setScrollFactor(0,0);
