@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.59';
+var GAME_VERSION = '0.60';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -1022,8 +1022,8 @@ function create(){
     adminMessage = this.add.text(750, 330, '', { fontFamily: 'PixelFont', fontSize: '16px', color: '#ffffff', align: 'center',
         stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setScrollFactor(0, 0).setDepth(30).setVisible(false);
     applyHitboxDisplay();                                   // partie relancée en mode admin : hitbox toujours visibles
-    enemyNameText = this.add.text(1118, 660, '', { fontFamily: 'PixelFont', fontSize: '16px', color: '#ffffff',
-        stroke: '#000000', strokeThickness: 4 }).setOrigin(1, 1).setScrollFactor(0, 0).setDepth(30).setVisible(false);
+    enemyNameText = this.add.text(1118, 660, '', { fontFamily: 'PixelFont', fontSize: '12px', color: '#ffffff' })
+        .setOrigin(1, 1).setScrollFactor(0, 0).setDepth(30).setVisible(false);
     specialBonusPending = null;
     var teleportPlayer = function(x, y, resetCount, goldenMarks, label){
         if(!adminMode || theBossIsHere || GameOver){ return; }   // évite de détruire le boss déjà présent
