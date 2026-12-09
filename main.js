@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.55';
+var GAME_VERSION = '0.56';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -2021,7 +2021,14 @@ function update(time, delta){
                 if(currentEnemy.data.list.health <= 0 ){
                     if(enemyCanDie === true || enemyIsLying(currentEnemy)){     // allongé à 0 PV : meurt sans se relever
                         currentEnemy.data.list.CounterMove = 4
-                    }else{
+                    }else if([1, 2, 5, 6].indexOf(currentEnemy.data.list.CounterMove) !== -1){
+                        // à 0 PV, en attendant de pouvoir tomber : ne marche plus et n'attaque plus, reste sur place
+                        // (il réagit toujours aux coups : recul, éjection)
+                        currentEnemy.data.list.CounterMove = 0;
+                        currentEnemy.data.list.AttackIsFinish = true;
+                        currentEnemy.data.list.AtkCollide = false;
+                        currentEnemy.setVelocityX(0);
+                        enemyStance(currentEnemy);
                     }
                 }
                 switch(enemyFalling(currentEnemy) ? -1 : currentEnemy.data.list.CounterMove){   // -1 : en chute, rien d'autre
@@ -4366,7 +4373,6 @@ if(enmy.data.list.type != 'box'){
         enmy.data.list.EnemyIsAttack = false;
         var animsName2 = 'eject'+enmy.data.list.type
         enmy.anims.play(animsName2,true);
-        enmy.data.list.ejectAirborne = false;                       // voir snapEjectToLyingPose
 
         enmy.data.list.CounterMove = 77;
 
@@ -4522,7 +4528,7 @@ function updatePlayerLyingPose(){   // renvoie true tant que l'animation est ret
     return true;
 }
 function updateEjectLanding(enemy){
-    snapEjectToLyingPose(enemy);
+    snapDeathToLyingPose(enemy);
     var hold = enemy.data.list.landingHold;
     if(!hold){ return; }
     if(!enemy.anims.currentAnim || enemy.anims.currentAnim.key !== hold){   // autre animation lancée (coup, mort) :
@@ -4535,37 +4541,27 @@ function updateEjectLanding(enemy){
     }
 }
 
-// ÉJECTION et MORT : s'il retombe au sol avant d'arriver à la pose allongée, il passe directement à cette pose.
-// Éjection : la fin de l'animation se joue ensuite normalement (il reste allongé puis se relève).
-// Mort : une fois allongé au sol, il perd sa boîte de collision (removeDeadEnemyBody).
-function snapEjectToLyingPose(enemy){
+// MORT : s'il retombe au sol avant d'arriver à la pose allongée de sa chute, il passe directement à cette pose ;
+// une fois allongé au sol, il perd sa boîte de collision (removeDeadEnemyBody).
+// (l'éjection, elle, se joue toujours en entier : sa pose allongée est seulement retenue jusqu'au sol)
+function snapDeathToLyingPose(enemy){
     var anim = enemy.anims.currentAnim;
-    if(!anim){ return; }
     var d = enemy.data.list;
-    var start, flag;
-    if(anim.key === 'eject' + d.type && d.CounterMove === 77){
-        start = lastPoseStart(anim);
-        flag = 'ejectAirborne';
-    }else if(anim.key === 'fall' + d.type && d.type !== 'box' && d.CounterMove === 4){
-        start = deathGroundStart(enemy, anim);
-        flag = 'deathAirborne';
-        if(start <= 0){ return; }
-    }else{
-        return;
-    }
+    if(!anim || anim.key !== 'fall' + d.type || d.type === 'box' || d.CounterMove !== 4){ return; }
+    var start = deathGroundStart(enemy, anim);
+    if(start <= 0 || d.deathBodyGone){ return; }
     if(d.landingHold || !enemy.anims.isPlaying){ return; }          // déjà retenue en l'air (holdLandingPose)
-    if(flag === 'deathAirborne' && d.deathBodyGone){ return; }
     if(!enemyOnGround(enemy)){
-        d[flag] = true;                                             // a bien décollé
+        d.deathAirborne = true;                                     // a bien décollé
         return;
     }
-    if(d[flag] && enemy.anims.currentFrame.index < start){          // retombé avant la pose allongée
+    if(d.deathAirborne && enemy.anims.currentFrame.index < start){  // retombé avant la pose allongée
         enemy.anims.setCurrentFrame(anim.frames[start - 1]);
         enemy.setBounce(0, 0);                                      // pas de rebond une fois allongé
         enemy.setVelocity(0, 0);
     }
-    d[flag] = false;
-    if(flag === 'deathAirborne' && enemy.anims.currentFrame.index >= start){
+    d.deathAirborne = false;
+    if(enemy.anims.currentFrame.index >= start){
         removeDeadEnemyBody(enemy);                                 // mort et allongé au sol
     }
 }
