@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.57';
+var GAME_VERSION = '0.58';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -90,6 +90,29 @@ var goldenQueued = 0;               // ennemis dorés en attente du prochain spa
 // Spinning (35), Shield Tackle (36), attaque en dash (41). Pas en garde, knockback, escalade ni mort.
 var DASH_CANCELABLE = [1, 2, 33, 35, 36, DASH_ATTACK_STATE];
 var PHOENIX_SLASH_STATE = 34;       // Phoenix Slash (tornado en l'air) : annulable par le dash, en l'air comme au sol
+
+// NOM DE L'ENNEMI touché, affiché en bas à droite (voir showEnemyName)
+var ENEMY_NAMES = {
+    Enemy1:   'SOLDIER',
+    CrossBow: 'CROSSBOWMAN',
+    PoleAxe:  'POLEAXE GUARD',
+    SpearMan: 'SPEARMAN',
+    Assassin: 'ASSASSIN',
+    RunMan:   'RUNNER',
+    Boss:     'BOSS',
+};
+var ENEMY_NAME_SHOW_MS = 2000;      // durée d'affichage après le dernier coup
+var enemyNameText = null;
+
+// POINTS BONUS DES ATTAQUES SPÉCIALES : accordés une fois par attaque, au premier ennemi touché (voir awardSpecialBonus)
+var SPECIAL_BONUS = {
+    32: { name: 'TORNADO SLASH',  points: 100 },
+    34: { name: 'PHOENIX SLASH',  points: 200 },
+    35: { name: 'SPINNING SLASH', points: 200 },
+    36: { name: 'SHIELD TACKLE',  points: 200 },
+    33: { name: 'ULTRA SLASH',    points: 300 },
+};
+var specialBonusPending = null;     // état (32 à 36) de l'attaque spéciale en cours, tant qu'elle n'a rien touché
 
 
 // MANETTE
@@ -203,6 +226,10 @@ function setAdminMode(on){
     else if(startGame){ runAdmin = false; }     // coupé avant le départ (accueil) : la partie comptera
     console.log('ADMIN MODE ' + (on ? 'ON' : 'OFF'));
     applyHitboxDisplay();
+    if(!on && bigSword && player && player.active){             // grande épée réservée au mode admin : rendue
+        setBigSword(false);
+        if(plantedSword && plantedSword.active){ plantedSword.setTexture('bigSwordPlanted'); }
+    }
     if(adminText && adminText.active){ adminText.setVisible(on); }
     if(adminMessage && adminMessage.active && currentScene){
         adminMessage.setText(on ? 'ADMIN MODE ON   HITBOXES SHOWN\n9 : BOSS   8 : CASTLE   2-5 : MERCHANTS\n0 : BIG SWORD   1 : +' + ADMIN_GOLD + ' GOLD' : 'ADMIN MODE OFF');
@@ -993,6 +1020,9 @@ function create(){
     adminMessage = this.add.text(750, 330, '', { fontFamily: 'PixelFont', fontSize: '16px', color: '#ffffff', align: 'center',
         stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setScrollFactor(0, 0).setDepth(30).setVisible(false);
     applyHitboxDisplay();                                   // partie relancée en mode admin : hitbox toujours visibles
+    enemyNameText = this.add.text(1118, 660, '', { fontFamily: 'PixelFont', fontSize: '16px', color: '#ffffff',
+        stroke: '#000000', strokeThickness: 4 }).setOrigin(1, 1).setScrollFactor(0, 0).setDepth(30).setVisible(false);
+    specialBonusPending = null;
     var teleportPlayer = function(x, y, resetCount, goldenMarks, label){
         if(!adminMode || theBossIsHere || GameOver){ return; }   // évite de détruire le boss déjà présent
         while(startGame){ startGameEvent(); }               // tableau des scores / écran titre : lance la partie
@@ -1136,6 +1166,11 @@ function create(){
 
     // Lance l'attaque spéciale si les conditions sont remplies. Renvoie true si elle part.
     var triggerSpecial = function(name){
+        var launched = launchSpecial(name);
+        if(launched && SPECIAL_BONUS[counterMovePlayer]){ specialBonusPending = counterMovePlayer; }   // bonus au 1er ennemi touché
+        return launched;
+    };
+    var launchSpecial = function(name){
         var special = player.data.list.special;
         if(name === 'dashLeft' || name === 'dashRight'){            // dash : gratuit, au sol, joueur libre ou en attaque
             if(counterMovePlayer === PHOENIX_SLASH_STATE ||
@@ -3440,6 +3475,8 @@ function plantedSwordZone(textureKey){
 // (le plus grand des deux) avant de pouvoir la toucher à nouveau.
 function checkPlantedSword(scene){
     if(!plantedSword || !player || !player.active){ return; }
+    plantedSword.setVisible(adminMode);                         // la grande épée n'existe qu'en mode admin
+    if(!adminMode){ return; }
     if(startGame === true || playerIsDead()){ return; }
     var body = player.body.getBounds({});
     if(playerOnPlantedSword){
@@ -3452,6 +3489,7 @@ function checkPlantedSword(scene){
         playerOnPlantedSword = true;
         var takesBig = plantedSword.texture.key === 'bigSwordPlanted';
         setBigSword(takesBig);
+        if(takesBig){ invalidateRun(); }                        // comme la touche 0 : pas valable pour le TIME ATTACK
         plantedSword.setTexture(takesBig ? 'swordPlanted' : 'bigSwordPlanted');
         swordImpact.play();
         scene.tweens.add({ targets: plantedSword, scaleY: { from: 2.3, to: 2 }, duration: 220, ease: 'Back.easeOut' });
@@ -4633,6 +4671,37 @@ function enemyDie(enmyOne){
     });
 }
 
+// Nom de l'ennemi touché, en bas à droite ; s'efface ENEMY_NAME_SHOW_MS après le dernier coup
+function showEnemyName(enemy){
+    if(!enemyNameText || !enemyNameText.active){ return; }
+    var type = enemy.data.list.type;
+    var name = ENEMY_NAMES[type] || String(type).toUpperCase();
+    if(enemy.data.list.golden){ name = 'GOLDEN ' + name; }
+    enemyNameText.setText(name);
+    enemyNameText.setColor(enemy.data.list.golden ? css(PALETTE.gold) : '#ffffff');
+    enemyNameText.setVisible(true).setAlpha(1);
+    currentScene.tweens.killTweensOf(enemyNameText);
+    currentScene.tweens.add({ targets: enemyNameText, alpha: 0, delay: ENEMY_NAME_SHOW_MS, duration: 400,
+        onComplete: function(){ enemyNameText.setVisible(false); } });
+}
+
+// Points bonus de l'attaque spéciale en cours, une seule fois, au premier ennemi qu'elle touche
+function awardSpecialBonus(enemy){
+    if(specialBonusPending === null){ return; }
+    if(specialBonusPending !== counterMovePlayer){              // l'attaque est finie sans rien toucher
+        specialBonusPending = null;
+        return;
+    }
+    var bonus = SPECIAL_BONUS[specialBonusPending];
+    specialBonusPending = null;
+    Score = Score + bonus.points;
+    var bonusText = currentScene.add.text(enemy.x, enemy.y - 90, bonus.name + '  +' + bonus.points,
+        { fontFamily: 'PixelFont', fontSize: '20px', color: css(PALETTE.gold), stroke: '#000000', strokeThickness: 4 })
+        .setOrigin(0.5).setDepth(1);
+    currentScene.tweens.add({ targets: bonusText, y: bonusText.y - 60, alpha: 0, delay: 300, duration: 1100,
+        onComplete: function(){ bonusText.destroy(); } });
+}
+
 function collisionAtkEnemies(htblObjct,atk){
 
     swordImpact.play();
@@ -4660,6 +4729,10 @@ function collisionAtkEnemies(htblObjct,atk){
     var damage = (bigSword && htblObjct.data.list.type != 'box') ? BIG_SWORD_DAMAGE : 1;
     htblObjct.data.list.health = htblObjct.data.list.health - damage;
     hitEffects(htblObjct);
+    if(htblObjct.data.list.type != 'box'){
+        showEnemyName(htblObjct);
+        awardSpecialBonus(htblObjct);
+    }
 
     if(htblObjct.data.list.type != 'box'){
         enemyCanDie = false
