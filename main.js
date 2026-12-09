@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.52';
+var GAME_VERSION = '0.53';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -737,12 +737,14 @@ function create(){
             // le bouclier ne protège que de face : flèche venant de la gauche -> le joueur doit regarder à gauche (flipX)
             var fromLeft = arrw.x < plyr.x;
             var shieldFacesArrow = (plyr.flipX === true) === fromLeft;
+            var arrowX = arrw.x, arrowY = arrw.y;                           // point d'impact, avant de ranger la flèche
             arrw.setY(-999)
             arrw.setX(0)
             arrw.setVelocityY(0)
             if(plyr.data.list.Guard === true && shieldFacesArrow){
                 counterMovePlayer = 14
                 swordImpact2.play();
+                playerHurtEffects(arrowX, arrowY, true);
             }else{
                 plyr.data.list.Guard = false;                               // touché dans le dos : la garde est rompue
                 if(plyr.body.touching.right){plyr.flipX = false};
@@ -750,6 +752,7 @@ function create(){
                 swordImpact.play();
                 counterMovePlayer = 28;
                 plyr.data.list.health--;
+                playerHurtEffects(arrowX, arrowY, false);
             }
         })
 
@@ -900,29 +903,26 @@ function create(){
                     if(plyr.data.list.Guard === true){
 
                         player.data.list.special = player.data.list.special - 1;
-                        if(plyr.flipX === false && htblobjct.flipX === false){
+                        if(plyr.flipX === htblobjct.flipX){                                         // garde de face : coup paré
                             swordImpact2.play();
                             counterMovePlayer = 14;
                             htblobjct.data.list.AtkCollide = false;
+                            playerHurtEffects(htblobjct.x, htblobjct.y, true);
                         }
-                        else if(plyr.flipX === true && htblobjct.flipX === true){
-                            swordImpact2.play();
-                            counterMovePlayer = 14;
-                            htblobjct.data.list.AtkCollide = false;
-                        }
-                        else if(plyr.flipX === true && htblobjct.flipX === false){
+                        else{                                                                       // garde de dos : touché, la garde est rompue
+                            plyr.data.list.Guard = false;
                             swordImpact.play();
                             counterMovePlayer = 28
-                        }
-                        else if(plyr.flipX === false && htblobjct.flipX === true){
-                            swordImpact.play();
-                            counterMovePlayer = 28
+                            plyr.data.list.health--;
+                            htblobjct.data.list.AtkCollide = false;                                 // un seul coup (avant : à chaque frame)
+                            playerHurtEffects(htblobjct.x, htblobjct.y, false);
                         }
                     }else{                                                                          // collision Player KnockBack
                         swordImpact.play();
                         counterMovePlayer = 28
                         plyr.data.list.health--;
                         htblobjct.data.list.AtkCollide = false;
+                        playerHurtEffects(htblobjct.x, htblobjct.y, false);
 
                         SlashEnemy.anims.play('slashEnemy',true);
                         SlashEnemy.y = htblobjct.y - 15;
@@ -4670,6 +4670,65 @@ function hitStop(scene, ms){
         scene.physics.world._elapsed = 0;                                           // pas de rattrapage d'un coup (saut des corps)
         if(!GameOver){ scene.anims.resumeAll(); }                                   // le game over garde ses animations figées
     }, ms);
+}
+
+// IMPACT SUBI PAR LE JOUEUR (coup d'ennemi ou flèche) : flash rouge du héros (2 clignements), voile rouge
+// sur l'écran, étincelles rouges au point d'impact, tremblement de caméra et hit-stop.
+// guarded = coup paré par le bouclier : étincelles bleues, effet plus léger, pas de rouge.
+var playerHurtTimers = [];
+var hurtOverlay = null;
+function playerHurtEffects(sourceX, sourceY, guarded){
+    var scene = currentScene;
+    if(!scene || !player || !player.active){ return; }
+    var px = player.body ? player.body.center.x : player.x;
+    var py = player.body ? player.body.center.y : player.y;
+    var x = (sourceX === undefined) ? px : (px + sourceX) / 2;      // entre le héros et l'attaquant
+    var y = (sourceY === undefined) ? py : Math.min(py, sourceY);
+
+    // étincelles projetées à l'opposé de l'attaquant
+    var fromLeft = (sourceX === undefined) ? player.flipX : sourceX < px;
+    hitSparkEmitter.setAngle(fromLeft ? { min: -60, max: 60 } : { min: 120, max: 240 });
+    hitSparkEmitter.setTint(guarded ? [PALETTE.white, PALETTE.bluePale, PALETTE.blueIce]
+                                    : [PALETTE.white, PALETTE.red, PALETTE.goldWarm]);
+    hitSparkEmitter.explode(guarded ? 12 : 22, x, y);
+    hitSparkEmitter.setTint([PALETTE.white, PALETTE.gold, PALETTE.goldWarm]);   // couleurs des coups du joueur
+
+    var ring = scene.add.circle(x, y, 14).setStrokeStyle(4, guarded ? PALETTE.bluePale : PALETTE.red).setDepth(1);
+    scene.tweens.add({
+        targets: ring,
+        scale: guarded ? 2.6 : 4.2,
+        alpha: 0,
+        duration: guarded ? 150 : 220,
+        onComplete: function(){ ring.destroy(); }
+    });
+
+    if(guarded){
+        cameraPlayer.shake(70, 0.0012, true);
+        hitStop(scene, 60);
+        return;
+    }
+
+    // flash du héros : blanc puis rouge, deux fois
+    playerHurtTimers.forEach(function(t){ clearTimeout(t); });
+    playerHurtTimers = [];
+    var steps = [[0, PALETTE.white], [70, PALETTE.red], [140, null], [210, PALETTE.red], [280, null]];
+    steps.forEach(function(s){
+        playerHurtTimers.push(setTimeout(function(){
+            if(!player.active){ return; }
+            if(s[1] === null){ player.clearTint(); } else { player.setTintFill(s[1]); }
+        }, s[0]));
+    });
+
+    // voile rouge sur tout l'écran
+    if(hurtOverlay === null || !hurtOverlay.scene){
+        hurtOverlay = scene.add.rectangle(750, 445, 6000, 4000, PALETTE.red).setScrollFactor(0).setDepth(1.5).setAlpha(0);   // sous le HUD (2)
+    }
+    scene.tweens.killTweensOf(hurtOverlay);
+    hurtOverlay.setAlpha(0.28);
+    scene.tweens.add({ targets: hurtOverlay, alpha: 0, duration: 260 });
+
+    cameraPlayer.shake(160, 0.004, true);
+    hitStop(scene, 110);
 }
 
 function knockBox(enmy){
