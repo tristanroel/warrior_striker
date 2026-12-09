@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.53';
+var GAME_VERSION = '0.54';
 var GAME_VERSION_DATE = '09.12.26';
 
 var configuration = {
@@ -4366,6 +4366,7 @@ if(enmy.data.list.type != 'box'){
         enmy.data.list.EnemyIsAttack = false;
         var animsName2 = 'eject'+enmy.data.list.type
         enmy.anims.play(animsName2,true);
+        enmy.data.list.ejectAirborne = false;                       // voir snapEjectToLyingPose
 
         enmy.data.list.CounterMove = 77;
 
@@ -4521,6 +4522,7 @@ function updatePlayerLyingPose(){   // renvoie true tant que l'animation est ret
     return true;
 }
 function updateEjectLanding(enemy){
+    snapEjectToLyingPose(enemy);
     var hold = enemy.data.list.landingHold;
     if(!hold){ return; }
     if(!enemy.anims.currentAnim || enemy.anims.currentAnim.key !== hold){   // autre animation lancée (coup, mort) :
@@ -4530,6 +4532,26 @@ function updateEjectLanding(enemy){
     if(landingHoldOver(enemyOnGround(enemy), enemy.data.list.landingHoldSince)){
         enemy.data.list.landingHold = false;
         enemy.anims.resume();                                       // l'image suivante est la pose au sol
+    }
+}
+
+// ÉJECTION : s'il retombe au sol avant d'arriver à la pose allongée, il passe directement à cette pose
+// (la fin de l'animation se joue ensuite normalement : il reste allongé puis se relève).
+function snapEjectToLyingPose(enemy){
+    var anim = enemy.anims.currentAnim;
+    if(!anim || anim.key !== 'eject' + enemy.data.list.type || enemy.data.list.CounterMove !== 77){ return; }
+    if(enemy.data.list.landingHold || !enemy.anims.isPlaying){ return; }   // déjà retenue en l'air (holdLandingPose)
+    if(!enemyOnGround(enemy)){
+        enemy.data.list.ejectAirborne = true;                       // a bien décollé
+        return;
+    }
+    if(!enemy.data.list.ejectAirborne){ return; }                   // début de l'éjection, pas encore en l'air
+    enemy.data.list.ejectAirborne = false;
+    var start = lastPoseStart(anim);
+    if(enemy.anims.currentFrame.index < start){
+        enemy.anims.setCurrentFrame(anim.frames[start - 1]);
+        enemy.setBounce(0, 0);                                      // pas de rebond une fois allongé
+        enemy.setVelocity(0, 0);
     }
 }
 
