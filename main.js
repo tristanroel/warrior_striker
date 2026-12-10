@@ -1,6 +1,6 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.61';
-var GAME_VERSION_DATE = '09.12.26';
+var GAME_VERSION = '0.62';
+var GAME_VERSION_DATE = '10.12.26';
 
 var configuration = {
     type: Phaser.AUTO,
@@ -3981,12 +3981,26 @@ function enemyStand(enmy1){                                                     
 
 }
 
+// Marche de l'ennemi : à l'endroit quand il avance, à l'envers quand il recule (en faisant face au joueur).
+// play(key, true) / playReverse(key, true) ne changent pas le sens si la même animation tourne déjà : on vérifie ici.
+function playEnemyWalk(enemy, reverse){
+    var key = 'walk' + enemy.data.list.type;
+    var a = enemy.anims;
+    if(a.isPlaying && a.currentAnim && a.currentAnim.key === key && a.inReverse === reverse){ return; }
+    if(reverse){ a.playReverse(key); }else{ a.play(key); }
+}
+// Nombre d'images déjà jouées dans l'animation en cours (1 = première), quel que soit le sens
+function animProgress(sprite){
+    var index = sprite.anims.currentFrame.index;
+    return sprite.anims.inReverse ? sprite.anims.currentAnim.frames.length - index + 1 : index;
+}
+
 function enemyWalkFront(enemy1,target,game){                                                            // enemy Walk
 enemy1.setBounce(0, 0)
     if(enemy1.data.list.type != 'box'){
         var animsName = 'walk'+enemy1.data.list.type;
 
-        enemy1.anims.play(animsName, true)
+        playEnemyWalk(enemy1, false);
 
         if(GameOver === false){
             setAnimListener(enemy1, 'walkFront', ()=>{
@@ -4010,7 +4024,7 @@ function enemyWalkBack(enemy1,target,game){                                     
 
     enemy1.setBounce(0, 0)
     var animsName = 'walk'+enemy1.data.list.type;
-    enemy1.anims.play(animsName, true)
+    playEnemyWalk(enemy1, true);                                    // il recule : marche à l'envers
 
     game.physics.moveToObject(enemy1, target, - (enemy1.data.list.randomValue * (enemy1.data.list.speedMul || 1)));
     enemy1.data.list.AttackIsFinish = false
@@ -4018,12 +4032,12 @@ function enemyWalkBack(enemy1,target,game){                                     
 
     setAnimListener(enemy1, 'walkBack', ()=>{
         if('walkRunMan' === enemy1.anims.currentAnim.key){
-            if(enemy1.anims.currentFrame.index < 10){
+            if(animProgress(enemy1) < 10){
                 enemy1.data.list.CounterMove = 2
             }
         }
         if(animsName === enemy1.anims.currentAnim.key){
-            if(enemy1.anims.currentFrame.index >= 4){
+            if(animProgress(enemy1) >= 4){                          // 4 images jouées (à l'envers)
                 enemy1.data.list.CounterMove = 0 // ou 2 ?
                 enemy1.data.list.AttackIsFinish = true
             }
@@ -4326,7 +4340,7 @@ function ledgeRetreat(enemy){       // renvoie true tant que le recul ou l'atten
     if(nowTime < d.ledgeRetreatUntil && retreated < LEDGE_RETREAT_DIST && groundAhead(enemy, back)){
         var speed = Math.max(LEDGE_RETREAT_MIN_SPEED, d.randomValue * (d.speedMul || 1));
         enemy.setVelocityX(back * speed);
-        enemy.anims.play('walk' + d.type, true);
+        playEnemyWalk(enemy, true);                                 // recule face au précipice : marche à l'envers
     }else{
         if(d.ledgeRetreatUntil !== 0){                              // recul terminé : attente en garde
             d.ledgeRetreatUntil = 0;
