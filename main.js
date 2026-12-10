@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.62';
+var GAME_VERSION = '0.63';
 var GAME_VERSION_DATE = '10.12.26';
 
 var configuration = {
@@ -4381,6 +4381,17 @@ function enemyAtLedge(enemy){
         }
     }else if(d.ledgeX == null){
         return false;                                               // immobile, loin d'un bord
+    }else if(d.CounterMove === 1 || d.CounterMove === 5){
+        // immobile au bord, mais il veut repartir du côté où il y a du sol (vers le joueur, ou en reculant) :
+        // on le laisse marcher (sa vitesse n'est donnée qu'au changement d'image de la marche ; la garde
+        // relancée à chaque image l'en empêchait et il restait figé)
+        var towardPlayer = player.x >= enemy.x ? 1 : -1;
+        var wanted = d.CounterMove === 1 ? towardPlayer : -towardPlayer;
+        if(groundAhead(enemy, wanted)){ d.ledgeX = null; d.ledgeDir = 0; return false; }
+    }
+    if(d.CounterMove === 5){                                        // il reculait : le recul s'arrête au bord
+        d.CounterMove = 0;                                          // (sinon enemyWalkBack relançait la marche à chaque
+        d.AttackIsFinish = true;                                    //  image et l'animation restait figée)
     }
     if(d.CounterMove !== 2){ enemyStance(enemy); }                  // en marche : pose de garde, pas de marche sur place
     return true;
