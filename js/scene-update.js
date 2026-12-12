@@ -500,6 +500,12 @@ function update(time, delta){
             if(counterMovePlayer < 2){
                 counterMovePlayer++;
             }
+            else if(counterMovePlayer !== 2 && !playerIsDead()){
+                // Appui pendant un knockback, une garde, une escalade... : gardé 200 ms,
+                // pour qu'un appui juste avant la fin ne soit pas perdu
+                attackBufferCount = 1;
+                attackBufferAt = time;
+            }
             cameraPlayer.shakeEffect.progress = 0                                                   //shaker camera reset
             cameraPlayer.shakeEffect._elapsed = 0
             if(playerInGround){                         //playerInGround = true
@@ -508,31 +514,43 @@ function update(time, delta){
                     if(countTest === 2){attackComboThree();}
                     if(counterMovePlayer === 1){attackComboOne();}
                     else if(counterMovePlayer === 2){attackComboTwo();}
-                    // Appui trop tôt dans la chaîne : rien n'est parti, on le garde en mémoire
+                    // Appui trop tôt dans la chaîne : rien n'est parti, on le garde en mémoire.
+                    // On en garde jusqu'à 2 : en martelant J,J,J pendant le 1er coup, le 2e ET le 3e partent.
                     if(counterMovePlayer === 2 && currentAnimKey() === animBefore){
-                        attackBufferUntil = time + ATTACK_BUFFER_MS;
+                        attackBufferCount = Math.min(ATTACK_BUFFER_MAX, attackBufferCount + 1);
+                        attackBufferAt = time;
                     }
                 }
             }else{                                      //playerInGround = false
                 if(counterMovePlayer === 1 && !playerIsDead()){attackJump();}
             }
         }
-        else if(time < attackBufferUntil && playerInGround === true && !playerIsDead()){
-            // BUFFER : rejoue l'appui mémorisé dès que l'enchaînement devient possible
+        else if(attackBufferCount > 0){
+            // BUFFER : rejoue un appui mémorisé dès que l'enchaînement devient possible
+            var bufferAge = time - attackBufferAt;
             var anim = currentAnimKey();
-            if(counterMovePlayer === 0){                                    // chaîne terminée -> nouveau 1er coup
-                counterMovePlayer = 1;
-                attackComboOne();
-                attackBufferUntil = 0;
+            if(bufferAge > ATTACK_CHAIN_BUFFER_MS || playerIsDead()){
+                attackBufferCount = 0;                                      // trop vieux ou mort
+            }
+            else if(playerInGround !== true || counterMovePlayer > 2){
+                // en l'air, knockback, garde... : on attend (l'appui expire tout seul)
+            }
+            else if(counterMovePlayer === 0){                               // chaîne terminée -> nouveau 1er coup
+                if(bufferAge <= ATTACK_BUFFER_MS){
+                    counterMovePlayer = 1;
+                    attackComboOne();
+                }
+                attackBufferCount = 0;                                      // un vieil appui ne relance pas toute une chaîne
             }
             else if(anim === 'attackOne' && countTest === 1){               // fenêtre du 2e coup ouverte
                 counterMovePlayer = 2;
                 attackComboTwo();
-                attackBufferUntil = 0;
+                attackBufferCount--;
+                attackBufferAt = time;                                      // le 3e coup a de nouveau tout son temps
             }
             else if(anim === 'attackTwo' && countTest === 2){               // fenêtre du 3e coup ouverte
                 attackComboThree();
-                attackBufferUntil = 0;
+                attackBufferCount = 0;                                      // fin de la chaîne
             }
         }
 }

@@ -261,8 +261,11 @@ var spevalue;         // valeur de la jauge spéciale après une attaque spécia
 var comboValue = 0;
 var COMBO_WINDOW_MS = 2000;   // le combo continue tant qu'on touche un ennemi moins de 2 s après le coup précédent
 var lastHitTime = 0;          // moment du dernier coup porté (même horloge que update(time))
-var ATTACK_BUFFER_MS = 200;   // un appui d'attaque un peu trop tôt est gardé en mémoire 200 ms
-var attackBufferUntil = 0;    // l'appui mémorisé expire à ce moment-là (0 = aucun)
+var ATTACK_BUFFER_MS = 200;        // appui trop tôt qui doit lancer une NOUVELLE chaîne : gardé 200 ms
+var ATTACK_CHAIN_BUFFER_MS = 600;  // appui trop tôt PENDANT la chaîne J,J,J : gardé jusqu'à 600 ms (le temps que la fenêtre s'ouvre)
+var ATTACK_BUFFER_MAX = 2;         // nombre d'appuis mémorisés au plus (2e et 3e coup)
+var attackBufferCount = 0;         // appuis mémorisés pas encore rejoués (0 = aucun)
+var attackBufferAt = 0;            // moment du dernier appui mémorisé (ou du dernier rejoué)
 var nowTime = 0;              // horloge de la frame en cours, mise à jour au début de update()
 var comboText;
 var text;  // info command list

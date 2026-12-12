@@ -52,7 +52,7 @@ function closePause(){
     lastHitTime += paused;
     dashStartTime += paused;
     dashLastGhost += paused;
-    if(attackBufferUntil > 0){ attackBufferUntil += paused; }
+    if(attackBufferCount > 0){ attackBufferAt += paused; }
     if(titleShownAt !== null){ titleShownAt += paused; }                // écran d'accueil : délai avant les scores
     if(boardPhaseStart !== null){ boardPhaseStart += paused; }          // défilement du tableau des scores
     if(boardEndReachedAt !== null){ boardEndReachedAt += paused; }

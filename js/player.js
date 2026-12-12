@@ -37,7 +37,9 @@ function placeAttack(forward, dy){
 function attackComboOne(){                                                                                      // attack one
         attackinground = true;
         var nameAttack = 'attackOne'
-        player.anims.play(nameAttack, true);
+        countTest = 0;                          // fenêtres de la chaîne d'un ancien coup refermées
+        // false : relance même si la fin du coup précédent est encore affichée (avant, l'appui était perdu)
+        player.anims.play(nameAttack, false);
         swordAir.play();
         rageValue = 1
 
@@ -155,7 +157,7 @@ function startDash(dir){
     colideATK.setX(0);
     player.data.list.Eject = 0;
     attackinground = false;
-    attackBufferUntil = 0;                              // pas de coup mémorisé qui repartirait après le dash
+    attackBufferCount = 0;                              // pas de coup mémorisé qui repartirait après le dash
     attackintheair = false;                             // Phoenix Slash annulé en l'air : la chute reprend après le dash
     countTest = 0;
     canShoryu = true;
