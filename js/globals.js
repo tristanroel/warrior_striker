@@ -46,7 +46,7 @@ var DASH_ATTACK_STATE = 41; // attaque en dash : J pendant le dash
 // d'un spawner devient doré : plus rapide, plus résistant, mieux récompensé.
 var LEVEL_START_X = 680;            // départ du joueur
 var LEVEL_BOSS_X = 40100;           // entrée de l'arène du boss
-var GOLDEN_TYPES = ['Enemy1', 'Assassin', 'SpearMan', 'PoleAxe', 'RunMan'];   // pas d'arbalétrier, caisse ni boss
+var GOLDEN_TYPES = ['Enemy1', 'Assassin', 'SpearMan', 'PoleAxe', 'RunMan', 'Skeleton'];   // pas d'arbalétrier, caisse ni boss
 var GOLDEN_ANIM_SPEED = 1.4;        // animations 40 % plus rapides (attaques, reculs, rétablissements)
 var GOLDEN_MOVE_SPEED = 1.5;        // déplacements 50 % plus rapides
 var GOLDEN_HEALTH_MULT = 2;         // 2x plus de vie
@@ -71,6 +71,7 @@ var ENEMY_NAMES = {
     SpearMan: 'SPEARMAN',
     Assassin: 'ASSASSIN',
     RunMan:   'RUNNER',
+    Skeleton: 'SKELETON',
     Boss:     'BOSS',
 };
 var ENEMY_NAME_SHOW_MS = 2000;      // durée d'affichage après le dernier coup

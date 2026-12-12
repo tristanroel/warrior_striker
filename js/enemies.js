@@ -225,6 +225,17 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.AttackIsFinish = true
             }
         }
+        if('attackSkeleton' === enemyone.anims.currentAnim.key){                                            //attack Skeleton
+            // avance de quelques pixels (4 px par image, images 2 à 5 : 16 px). Position plutôt que vitesse :
+            // enemyAttack, rappelée à chaque frame, remet la vitesse à 0
+            if(enemyone.anims.currentFrame.index >= 2 && enemyone.anims.currentFrame.index <= 5){
+                enemyone.x += enemyone.flipX ? 4 : -4;
+            }
+            if(enemyone.anims.currentFrame.index >= 12){
+                enemyone.data.list.CounterMove = 0
+                enemyone.data.list.AttackIsFinish = true
+            }
+        }
         if('attackSpearMan' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -313,6 +324,12 @@ function enemyAttackTwo(enemyone){
             }
             if(enemyone.anims.currentFrame.index >= 11 ){ 
                 enemyone.data.list.CounterMove = 0 
+                enemyone.data.list.AttackIsFinish = true
+            }
+        }
+        if('attackTwoSkeleton' === enemyone.anims.currentAnim.key){                                         //attack 2 Skeleton
+            if(enemyone.anims.currentFrame.index >= 11){
+                enemyone.data.list.CounterMove = 0
                 enemyone.data.list.AttackIsFinish = true
             }
         }
@@ -556,6 +573,8 @@ if(enmy.data.list.type != 'box'){
                             if(enmy.data.list.type === 'CrossBow'){
                                 enmy.data.list.CounterMove = 2
 
+                            }else if(enemyGetUp(enmy)){
+                                // se relève (animation 'getUp' + type) avant de repartir
                             }else{
                                 enmy.data.list.CounterMove = 0
                                 enmy.data.list.AttackIsFinish = true
@@ -608,6 +627,26 @@ if(enmy.data.list.type != 'box'){
     knockBox(enmy);
 }
 
+}
+
+// SE RELEVER après une éjection, pour les ennemis qui ont une animation 'getUp' + type (le squelette) :
+// renvoie false s'il n'y en a pas (l'ennemi repart alors tout de suite, comme avant).
+var ENEMY_GETUP_STATE = 78;         // CounterMove pendant qu'il se relève : ni marche ni attaque
+function enemyGetUp(enmy){
+    var key = 'getUp' + enmy.data.list.type;
+    if(!enmy.scene.anims.exists(key) || enmy.data.list.health <= 0){ return false; }
+    enmy.data.list.CounterMove = ENEMY_GETUP_STATE;
+    enmy.data.list.AttackIsFinish = false;              // l'IA ne le relance pas avant la fin
+    enmy.setVelocityX(0);
+    enmy.anims.play(key, true);
+    setAnimListener(enmy, 'getUp', ()=>{
+        if(key === enmy.anims.currentAnim.key &&
+           enmy.anims.currentFrame.index >= enmy.anims.currentAnim.frames.length){
+            enmy.data.list.CounterMove = 0;
+            enmy.data.list.AttackIsFinish = true;
+        }
+    });
+    return true;
 }
 
 // ÉJECTION : la dernière pose de l'animation 'eject' (ennemi allongé) n'apparaît qu'une fois au sol.

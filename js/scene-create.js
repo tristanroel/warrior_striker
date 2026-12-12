@@ -111,6 +111,7 @@ function create(){
     const SpawnerSpearMan = createLevelLayer('SpawnersSpearMan', true,  false);
     const SpawnerPoleAxe  = createLevelLayer('SpawnersPoleAxe',  true,  false);
     const SpawnerRunMan   = createLevelLayer('SpawnersRunMan',   true,  false);
+    const SpawnerSkeleton = createLevelLayer('SpawnersSkeleton', true,  false);
     const SpawnerBox      = createLevelLayer('SpawnersBox',      true,  false);
     const SpawnerItemOne  = createLevelLayer('ItemOne',          true,  false);
     const SpawnerItemTwo  = createLevelLayer('ItemTwo',          true,  false);
@@ -431,6 +432,7 @@ function create(){
             [SpawnerSpearMan, 'SpearMan'],
             [SpawnerPoleAxe,  'PoleAxe'],
             [SpawnerRunMan,   'RunMan'],
+            [SpawnerSkeleton, 'Skeleton'],
             [SpawnerBox,      'box'],
         ].forEach(function(entry){
             var layer = entry[0];

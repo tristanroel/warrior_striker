@@ -234,6 +234,9 @@ function update(time, delta){
                 currentEnemy.data.list.EnemyIsAttack = false
                 if(currentEnemy.data.list.randomValue % 2 === 1){
                     currentEnemy.data.list.CounterMove = 2;
+                    if(currentEnemy.data.list.type === 'Skeleton' && Math.random() < 0.5){
+                        currentEnemy.data.list.CounterMove = 6;          // squelette : une fois sur deux, sa 2e attaque
+                    }
                     currentEnemy.data.list.randomValue = currentEnemy.data.list.randomValue + 1;
                 }else{
                     currentEnemy.data.list.CounterMove = 5;
@@ -267,6 +270,12 @@ function update(time, delta){
                         break;
                     case 5: enemyWalkBack(currentEnemy,player,this); break;
                     case 6: enemyAttackTwo(currentEnemy); break;
+                    case ENEMY_GETUP_STATE:                                     // se relève (enemyGetUp)
+                        if(!currentEnemy.anims.currentAnim || currentEnemy.anims.currentAnim.key !== 'getUp' + currentEnemy.data.list.type){
+                            currentEnemy.data.list.CounterMove = 0;             // relevé interrompu (chute...) : il repart
+                            currentEnemy.data.list.AttackIsFinish = true;
+                        }
+                        break;
                     case 7:
                     default:
                         //do nothing
