@@ -133,16 +133,54 @@ function enemyWalkBack(enemy1,target,game){                                     
 // la hitbox s'ouvre à une image et se referme quand l'animation atteint 'closeFrame'. Pendant un hit-stop
 // ou une pause, elle reste figée avec l'animation : un coup échangé au même moment n'est plus perdu.
 // Si l'attaque est interrompue (recul, mort...), la hitbox se referme aussi.
-function openEnemyHitbox(enemy, w, h, closeFrame){
+// Le coup est une ZONE SÉPARÉE (enemy.data.list.atkBox), placée devant l'ennemi : son corps ne change
+// plus de taille (avant, il grandissait des deux côtés : un joueur DERRIÈRE l'ennemi était touché, et le
+// joueur pouvait frapper ce corps agrandi). Mesures en pixels du jeu, par rapport au centre de l'ennemi :
+//   w, h    : taille de la zone
+//   forward : distance entre le centre de l'ennemi et le centre de la zone, vers l'avant (0 = centrée)
+//   dy      : décalage vertical (positif = plus bas)
+function openEnemyHitbox(enemy, w, h, closeFrame, forward, dy){
     enemy.data.list.AtkCollide = true;
-    enemy.setSize(w, h);
-    enemy.data.list.hitboxWindow = { anim: enemy.anims.currentAnim.key, closeFrame: closeFrame };
+    enemy.data.list.hitboxWindow = {
+        anim: enemy.anims.currentAnim.key, closeFrame: closeFrame,
+        w: w, h: h, forward: forward || 0, dy: dy || 0
+    };
+    placeEnemyAtkBox(enemy);
 }
 function closeEnemyHitbox(enemy){
     enemy.data.list.hitboxWindow = null;
     enemy.data.list.AtkCollide = false;
-    if(enemy.data.list.type === 'Boss'){ enemy.setSize(30, 73); }
-    else { enemy.setSize(24, 56); }
+    placeEnemyAtkBox(enemy);
+}
+// Zone créée au premier coup de l'ennemi, détruite avec lui
+function getEnemyAtkBox(enemy){
+    var box = enemy.data.list.atkBox;
+    if(box && box.scene){ return box; }
+    box = enemy.scene.add.zone(enemy.x, enemy.y, 10, 10);
+    enemy.scene.physics.add.existing(box);
+    box.body.allowGravity = false;
+    box.body.moves = false;
+    box.body.enable = false;
+    box.body.debugBodyColor = 0xff0000;                             // mode admin : coup d'ennemi en rouge
+    enemy.data.list.atkBox = box;
+    enemy.once('destroy', function(){ box.destroy(); });
+    return box;
+}
+// Ouvre / referme / suit l'ennemi (il avance souvent pendant son attaque)
+function placeEnemyAtkBox(enemy){
+    var win = enemy.data.list.hitboxWindow;
+    var active = !!(win && enemy.data.list.AtkCollide && enemy.body && enemy.data.list.health > 0);
+    if(!active && !enemy.data.list.atkBox){ return; }
+    var box = getEnemyAtkBox(enemy);
+    box.body.enable = active;
+    box.body.debugShowBody = active;
+    if(!active){ return; }
+    var dir = enemy.flipX ? 1 : -1;                                 // flipX = l'ennemi regarde à droite
+    if(box.body.width !== win.w || box.body.height !== win.h){
+        box.setSize(win.w, win.h);
+        box.body.setSize(win.w, win.h);
+    }
+    box.body.reset(enemy.x + dir * win.forward, enemy.y + win.dy);  // position appliquée tout de suite
 }
 // Appelée à chaque image pour chaque ennemi (update)
 function updateEnemyHitbox(enemy){
@@ -154,8 +192,10 @@ function updateEnemyHitbox(enemy){
             closeEnemyHitbox(enemy);
         }
     }
-    if(adminMode && enemy.body){                                    // mode admin : coup actif en rouge
-        enemy.body.debugBodyColor = enemy.data.list.AtkCollide ? 0xff0000 : 0xff00ff;
+    placeEnemyAtkBox(enemy);
+    var box = enemy.data.list.atkBox;
+    if(box && box.body && box.body.enable && player && player.body){
+        enemy.scene.physics.overlap(player, box, function(){ enemyHitsPlayer(player, enemy); });
     }
 }
 
@@ -172,13 +212,7 @@ function enemyAttack(enemyone, currentArrow){
                     enemyone.setVelocityX(enemyone.flipX ? 200 : -200);
             }
             if(enemyone.anims.currentFrame.index === 5){
-                openEnemyHitbox(enemyone, 50, 56, 6);                       // 1 image (66 ms)
-                if(enemyone.flipX === true){
-                    enemyone.setOffset(75, 56)
-                }
-                if(enemyone.flipX === false){
-                    enemyone.setOffset(45, 56)
-                }
+                openEnemyHitbox(enemyone, 120, 112, 6, 50);                 // 1 image (66 ms)
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -187,13 +221,7 @@ function enemyAttack(enemyone, currentArrow){
         }
         if('attackSpearMan' === enemyone.anims.currentAnim.key){
             if(enemyone.anims.currentFrame.index === 5){
-                openEnemyHitbox(enemyone, 60, 26, 6);                       // 1 image (66 ms)
-                if(enemyone.flipX === true){
-                    enemyone.setOffset(115, 90)
-                }
-                if(enemyone.flipX === false){
-                    enemyone.setOffset(15, 90)
-                }
+                openEnemyHitbox(enemyone, 120, 52, 6, 110, 6);              // 1 image (66 ms) : pointe de la lance
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -206,13 +234,13 @@ function enemyAttack(enemyone, currentArrow){
                 enemyone.data.list.IsInvulnerable = true
             }
             if(enemyone.anims.currentFrame.index === 12 ){
-                openEnemyHitbox(enemyone, 140, 56, 14);                     // 2 images (133 ms)
+                openEnemyHitbox(enemyone, 164, 112, 14, 58);                    // 2 images (133 ms)
             }
             if(enemyone.anims.currentFrame.index >= 15){
                     enemyone.data.list.IsInvulnerable = false
             }
             if(enemyone.anims.currentFrame.index === 21 ){
-                openEnemyHitbox(enemyone, 180, 56, 23);                     // 2 images (133 ms)
+                openEnemyHitbox(enemyone, 204, 112, 23, 78);                    // 2 images (133 ms)
             }
 
             if(enemyone.anims.currentFrame.index >= 28){ 
@@ -223,13 +251,13 @@ function enemyAttack(enemyone, currentArrow){
         }
         if('attackRunMan' === enemyone.anims.currentAnim.key){                                              //attack RunMan
             if(enemyone.anims.currentFrame.index === 3 ){
-                openEnemyHitbox(enemyone, 90, 56, 5);                       // 2 images (200 ms : image à 10 i/s)
+                openEnemyHitbox(enemyone, 114, 112, 5, 33);                     // 2 images (200 ms : image à 10 i/s)
             }
             if(enemyone.anims.currentFrame.index < 5 ){
                 enemyone.setVelocityX(enemyone.flipX ? 600 : -600);
             }
             if(enemyone.anims.currentFrame.index === 8 ){
-                openEnemyHitbox(enemyone, 90, 56, 10);                      // 2 images (200 ms)
+                openEnemyHitbox(enemyone, 114, 112, 10, 33);                     // 2 images (200 ms)
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -248,7 +276,7 @@ function enemyAttack(enemyone, currentArrow){
                     enemyone.setVelocityX(enemyone.flipX ? 200 : -200);
                 }
             if(enemyone.anims.currentFrame.index === 4){
-                openEnemyHitbox(enemyone, 100, 56, 5);                      // 1 image (100 ms)
+                openEnemyHitbox(enemyone, 124, 112, 5, 38);                     // 1 image (100 ms)
             }
             if(enemyone.anims.currentFrame.index >= 12){ 
                 enemyone.data.list.CounterMove = 0
@@ -257,11 +285,11 @@ function enemyAttack(enemyone, currentArrow){
         }
         if('attackBoss' === enemyone.anims.currentAnim.key){                                              //attack Boss
             if(enemyone.anims.currentFrame.index === 6){
-                openEnemyHitbox(enemyone, 160, 73, 7);                      // 1 image (100 ms)
+                openEnemyHitbox(enemyone, 184, 146, 7, 68);                     // 1 image (100 ms)
             }
             if(enemyone.anims.currentFrame.index === 14){
                 enemyone.data.list.IsInvulnerable = false
-                openEnemyHitbox(enemyone, 170, 73, 15);                     // 1 image (100 ms)
+                openEnemyHitbox(enemyone, 194, 146, 15, 73);                     // 1 image (100 ms)
             }
             if(enemyone.anims.currentFrame.index <= 4){ 
                 enemyone.data.list.IsInvulnerable = true
@@ -297,7 +325,7 @@ function enemyAttackTwo(enemyone){
                 enemyone.setVelocityY(0); 
             }
             if(enemyone.anims.currentFrame.index == 8 ){
-                openEnemyHitbox(enemyone, 100, 56, 9);                      // 1 image (125 ms : 8 i/s)
+                openEnemyHitbox(enemyone, 124, 112, 9, 38);                     // 1 image (125 ms : 8 i/s)
             }
             if(enemyone.anims.currentFrame.index <= 10 ){
                     enemyone.setVelocityX(enemyone.flipX ? 800 : -800);
@@ -316,18 +344,11 @@ function enemyAttackTwo(enemyone){
                 enemyone.setVelocityY(1800); 
             }
 
-            if(enemyone.anims.currentFrame.index >= 11 ){
-                enemyone.data.list.AtkCollide = true
-
-                enemyone.setSize(100,73)
+            if(enemyone.anims.currentFrame.index === 11 ){                  // impact au sol : touche des deux côtés
+                openEnemyHitbox(enemyone, 200, 146, 16, 0);                 // jusqu'à l'image 16
             }
             if(enemyone.anims.currentFrame.index <= 10 ){
                     enemyone.setVelocityX(enemyone.flipX ? 1600 : -1600);
-            }
-            if(enemyone.anims.currentFrame.index >= 16 ){
-                enemyone.data.list.AtkCollide = false
-                enemyone.setSize(30,73)
-
             }
             if(enemyone.anims.currentFrame.index === 15 ){
                 cameraPlayer.shakeEffect.intensity.x = 0.001

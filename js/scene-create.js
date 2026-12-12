@@ -509,46 +509,8 @@ function create(){
             return isEnemy(plyr, htblobjct) && htblobjct.data.list.health > 0;
         });
 
-        this.physics.add.overlap(player, hittableObject, function(plyr, htblobjct){             // overlap player + enemies
-            if(htblobjct.data.list.health <= 0){                                                // ennemi à 0 PV : ne touche plus
-                htblobjct.data.list.AtkCollide = false;
-                return;
-            }
-            if(counterMovePlayer != 35){
-                if(htblobjct.data.list.AtkCollide === true){                                        // collision Player Guard
-                    if(plyr.data.list.Guard === true){
-
-                        player.data.list.special = player.data.list.special - 1;
-                        if(plyr.flipX === htblobjct.flipX){                                         // garde de face : coup paré
-                            swordImpact2.play();
-                            counterMovePlayer = 14;
-                            htblobjct.data.list.AtkCollide = false;
-                            playerHurtEffects(htblobjct.x, htblobjct.y, true);
-                        }
-                        else{                                                                       // garde de dos : touché, la garde est rompue
-                            plyr.data.list.Guard = false;
-                            swordImpact.play();
-                            counterMovePlayer = 28
-                            plyr.data.list.health--;
-                            htblobjct.data.list.AtkCollide = false;                                 // un seul coup (avant : à chaque frame)
-                            playerHurtEffects(htblobjct.x, htblobjct.y, false);
-                        }
-                    }else{                                                                          // collision Player KnockBack
-                        swordImpact.play();
-                        counterMovePlayer = 28
-                        plyr.data.list.health--;
-                        htblobjct.data.list.AtkCollide = false;
-                        playerHurtEffects(htblobjct.x, htblobjct.y, false);
-
-                        SlashEnemy.anims.play('slashEnemy',true);
-                        SlashEnemy.y = htblobjct.y - 15;
-
-                        if(htblobjct.flipX === false){SlashEnemy.x = htblobjct.x - 100;SlashEnemy.flipX = false}
-                        if(htblobjct.flipX === true){SlashEnemy.x = htblobjct.x + 100;SlashEnemy.flipX = true}
-                    }
-                }
-            }
-        }, isEnemy);
+        // Coups des ennemis sur le joueur : zone d'attaque séparée de chaque ennemi, testée dans
+        // updateEnemyHitbox (enemies.js), qui appelle enemyHitsPlayer (combat.js)
 
         this.physics.add.overlap(                                                                 //overlap player climbTile
             player,
