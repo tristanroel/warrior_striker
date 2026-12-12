@@ -753,11 +753,9 @@ function toggleBigSword(){
 function setBigSword(on){
     bigSword = on;
     if(bigSword){
-        colideATK.setSize(BIG_SWORD_HITBOX.w, BIG_SWORD_HITBOX.h);
-        colideATK.body.setSize(BIG_SWORD_HITBOX.w, BIG_SWORD_HITBOX.h);
+        resetAttackBoxSize();
     }else{
-        colideATK.setSize(100, 100);
-        colideATK.body.setSize(100, 100);
+        resetAttackBoxSize();
         if(player.texture.key === 'heroBig' || player.texture.key === 'heroBigStance'){ player.setTexture('hero', player.frame.name); }
     }
 }

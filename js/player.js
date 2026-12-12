@@ -34,6 +34,39 @@ function placeAttack(forward, dy){
     colideATK.setY(player.y + (dy || 0));
 }
 
+// ZONES DE COUP RÉGLÉES DANS L'ÉDITEUR (assets/animations.json, champ "hitboxes") : pour les animations du
+// joueur qui en ont (attackOne, attackTwo, attackThree...), la zone colideATK est placée et dimensionnée
+// d'après ces données à chaque image. Les autres attaques (spéciales...) la placent encore dans leur code.
+var ATTACK_BOX_SIZE = { w: 108, h: 100 };          // taille normale de colideATK (pixels du jeu)
+function setAttackBoxSize(w, h){
+    if(!colideATK || !colideATK.body){ return; }
+    if(colideATK.width !== w || colideATK.height !== h){
+        colideATK.setSize(w, h);
+        colideATK.body.setSize(w, h);
+    }
+}
+function resetAttackBoxSize(){
+    if(typeof bigSword !== 'undefined' && bigSword){ setAttackBoxSize(BIG_SWORD_HITBOX.w, BIG_SWORD_HITBOX.h); }
+    else { setAttackBoxSize(ATTACK_BOX_SIZE.w, ATTACK_BOX_SIZE.h); }
+}
+// Appelée au début et à chaque image d'une animation du joueur (écouteurs posés dans create)
+function applyPlayerAnimHitbox(){
+    var anim = player.anims.currentAnim;
+    if(!colideATK || !anim || !player.anims.currentFrame || !ANIM_HITBOXES[anim.key]){ return; }
+    var hb = animHitboxAt(anim.key, player.anims.currentFrame.index);
+    if(!hb){                                                    // hors de la fenêtre : zone rangée
+        colideATK.setX(0);
+        resetAttackBoxSize();
+        return;
+    }
+    var s = Math.abs(player.scaleX);
+    var x = hb.x * s, w = hb.w * s, h = hb.h * s;
+    if(bigSword){ x *= BIG_SWORD_HITBOX.reach; w = BIG_SWORD_HITBOX.w; h = BIG_SWORD_HITBOX.h; }
+    setAttackBoxSize(w, h);
+    colideATK.setX(player.x + (player.flipX ? -x : x));          // x mesuré sur l'image sans miroir (le héros regarde à droite)
+    colideATK.setY(player.y + hb.y * s);
+}
+
 function attackComboOne(){                                                                                      // attack one
         attackinground = true;
         var nameAttack = 'attackOne'
@@ -47,12 +80,8 @@ function attackComboOne(){                                                      
                 if(nameAttack === player.anims.currentAnim.key){
                     if(4 === player.anims.currentFrame.index){
                             player.data.list.Eject = 0;
-                            placeAttack(50);
                             player.setVelocityX(player.flipX ? -100 : 100);
                     };
-                    if(player.anims.currentFrame.index >= 5){
-                        colideATK.setX(0)
-                    }
                     if(player.anims.currentFrame.index >= 6){
                         countTest = 1
                     };
@@ -81,10 +110,6 @@ if(player.anims.currentAnim.key === 'attackOne'){
             }
             if(player.anims.currentFrame.index === 4){
                 player.data.list.Eject = 2;
-                placeAttack(50);
-            }
-            if(player.anims.currentFrame.index >= 5){
-                colideATK.setX(0)
             }
 
             if(player.anims.currentFrame.index >= 6 && player.anims.currentFrame.index <= 10){
@@ -112,9 +137,6 @@ function attackComboThree(){
 
     setAnimListener(player, 'attackThree', ()=>{
         if(nameAttack === player.anims.currentAnim.key){
-            if(player.anims.currentFrame.index === 5){
-                placeAttack(80);
-            }
             if(player.anims.currentFrame.index <= 6){
                 player.setVelocityX(player.flipX ? -200 : 200);
                 player.data.list.Eject = 3;
@@ -122,10 +144,6 @@ function attackComboThree(){
                 canShoryu = true
             }
 
-            if(player.anims.currentFrame.index >= 7){
-
-                colideATK.setX(0)
-            }
             if(12 === player.anims.currentFrame.index){//reset counterMove : 0
                 counterMovePlayer = 0;
                 attackinground = false;

@@ -215,6 +215,8 @@ function create(){
 
     player = this.physics.add.sprite(600, 1850,'hero').setScale(2);                     // player
     player.body.setSize(25, 58);                                         
+    player.on('animationstart', function(){ resetAttackBoxSize(); applyPlayerAnimHitbox(); });   // zones de coup de l'éditeur (player.js)
+    player.on('animationupdate', applyPlayerAnimHitbox);
     player.setData('health', 10);
     player.setData('special', 6);
     player.setData('Guard', false);

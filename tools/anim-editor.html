@@ -79,6 +79,17 @@ section.work { overflow: auto; padding: 12px; display: grid; gap: 12px; grid-tem
 .sheetbar .hint { color: var(--dim); font-size: 12px; }
 #openPanel { max-width: 620px; margin: 60px auto; align-self: start; }
 #openPanel p { color: var(--dim); }
+.hbtable { border-collapse: collapse; width: 100%; }
+.hbtable th { color: var(--dim); font-weight: normal; text-align: left; padding: 2px 4px; font-size: 11px; }
+.hbtable td { padding: 2px 3px; }
+.hbtable input[type=number] { width: 58px; }
+.hbtable tr { cursor: pointer; }
+.hbtable tr.sel td { background: var(--sel); }
+.hbtable .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #555; }
+.hbtable tr.on .dot { background: var(--red); box-shadow: 0 0 5px var(--red); }
+.frame.hit { border-bottom-color: var(--red); }
+.frame.hit .idx::after { content: ' ⚔'; color: var(--red); }
+#previewCanvas.grab { cursor: move; }
 kbd { background: #262626; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
 </style>
 </head>
@@ -137,6 +148,7 @@ kbd { background: #262626; border: 1px solid var(--line); border-radius: 3px; pa
                 <div class="readout" id="readout"></div>
             </div>
 
+            <div style="display: grid; gap: 12px; align-content: start;">
             <div class="panel">
                 <h2>Propriétés</h2>
                 <div class="props">
@@ -161,8 +173,29 @@ kbd { background: #262626; border: 1px solid var(--line); border-radius: 3px; pa
                 <div id="renameWarn" class="warn red hidden"></div>
                 <div id="sheetWarn" class="warn hidden"></div>
                 <div class="warn">Le code du jeu appelle les animations par leur <b>nom</b> et suit la <b>position</b> des images dans certaines
-                    (fenêtre de coup des ennemis, pose allongée, fin d'attaque…). Changer le nombre ou l'ordre des images peut changer le comportement :
+                    (pose allongée, fin d'attaque…) ; les zones de coup sont réglées ci-dessous, par numéro d'image. Changer le nombre ou l'ordre des images peut changer le comportement :
                     teste dans le jeu après chaque modification.</div>
+            </div>
+
+            <div class="panel">
+                <h2>Zones de coup (hitbox) <span id="hbCount" style="color:var(--dim)"></span></h2>
+                <div class="controls" style="margin: 0 0 8px;">
+                    <button id="hbAddBtn" title="Ajoute une zone active sur l'image affichée dans l'aperçu">+ Zone sur l'image affichée</button>
+                    <label><input type="checkbox" id="hbShow" checked> afficher les zones</label>
+                    <label title="Boîte de collision du personnage (en pointillés)"><input type="checkbox" id="bodyShow" checked> afficher le corps</label>
+                </div>
+                <table class="hbtable">
+                    <thead><tr><th></th><th title="Première image où la zone est active">de l'image</th><th title="Dernière image où la zone est active">à l'image</th>
+                        <th title="Centre de la zone, horizontal (pixels de la planche, image sans miroir)">x</th><th title="Centre de la zone, vertical (positif = plus bas)">y</th>
+                        <th>largeur</th><th>hauteur</th><th></th></tr></thead>
+                    <tbody id="hbRows"></tbody>
+                </table>
+                <div class="readout" id="hbEmpty"></div>
+                <div class="readout">Dans l'aperçu : glisser une zone pour la déplacer, ses coins pour la redimensionner.
+                    Mesures en pixels de la planche, par rapport au centre de l'image (le jeu les multiplie par <span id="hbScale">2</span>).
+                    Le jeu retourne la zone tout seul quand le personnage regarde de l'autre côté.</div>
+                <div id="hbWarn" class="warn hidden"></div>
+            </div>
             </div>
 
             <div class="panel span2">
@@ -199,6 +232,7 @@ var state = {
     sheets: {},            // nom -> { info, img, cols, rows, count, empty: Set }
     current: null,         // key de l'animation affichée
     selected: -1,          // index de l'image sélectionnée dans l'animation
+    hbSel: -1,             // index de la zone de coup sélectionnée
     dirHandle: null,       // dossier du jeu (si choisi)
     dirty: false,
     undo: [], redo: [],
@@ -295,12 +329,18 @@ function findEmptyFrames(img, info, cols, rows){
 // ---------------------------------------------------------------------------------------------------------
 // ENREGISTREMENT : même mise en forme que le fichier d'origine (une animation par ligne)
 // ---------------------------------------------------------------------------------------------------------
-var ANIM_FIELD_ORDER = ['key', 'sheet', 'frameRate', 'repeat', 'yoyo', 'delay', 'repeatDelay', 'showOnStart', 'hideOnComplete', 'skipMissedFrames', 'frames', 'note'];
+var ANIM_FIELD_ORDER = ['key', 'sheet', 'frameRate', 'repeat', 'yoyo', 'delay', 'repeatDelay', 'showOnStart', 'hideOnComplete', 'skipMissedFrames', 'frames', 'hitboxes', 'note'];
 function orderedAnim(a){
     var o = {};
     ANIM_FIELD_ORDER.forEach(function(k){ if(a[k] !== undefined && a[k] !== '' && !(k === 'yoyo' && a[k] === false)){ o[k] = a[k]; } });
     Object.keys(a).forEach(function(k){ if(!(k in o) && ANIM_FIELD_ORDER.indexOf(k) === -1 && k.charAt(0) !== '_'){ o[k] = a[k]; } });   // _ : interne à l'éditeur
     return o;
+}
+function inlineObject(o){                               // { "a": 1, "b": { "c": 2 } }
+    return '{ ' + Object.keys(o).map(function(k){
+        var v = o[k];
+        return JSON.stringify(k) + ': ' + (v && typeof v === 'object' && !Array.isArray(v) ? inlineObject(v) : JSON.stringify(v));
+    }).join(', ') + ' }';
 }
 function serialize(){
     var d = state.data;
@@ -313,7 +353,7 @@ function serialize(){
     out.push('  "sheets": {');
     out.push(names.map(function(n){
         var label = (JSON.stringify(n) + ':').padEnd(pad);
-        return '    ' + label + ' ' + JSON.stringify(d.sheets[n]).replace(/,"/g, ', "').replace(/^\{/, '{ ').replace(/\}$/, ' }').replace(/":/g, '": ');
+        return '    ' + label + ' ' + inlineObject(d.sheets[n]);
     }).join(',\n'));
     out.push('  },');
     out.push('  "animations": [');
@@ -374,6 +414,11 @@ function validate(){
         var sh = state.sheets[a.sheet];
         if(!sh){ problems.push('- ' + a.key + ' : planche inconnue (' + a.sheet + ')'); }
         else if(a.frames.some(function(f){ return frameNum(f) < 0 || frameNum(f) >= sh.count; })){ problems.push('- ' + a.key + ' : image hors de la planche'); }
+        (a.hitboxes || []).forEach(function(hb, i){
+            var name = '- ' + a.key + ', zone ' + (i + 1) + ' : ';
+            if(!(hb.from >= 1 && hb.to <= a.frames.length && hb.from <= hb.to)){ problems.push(name + 'images ' + hb.from + ' à ' + hb.to + ' hors de l\'animation (1 à ' + a.frames.length + ')'); }
+            if(!(hb.w > 0 && hb.h > 0)){ problems.push(name + 'largeur et hauteur doivent être positives'); }
+        });
     });
     return problems;
 }
@@ -420,6 +465,7 @@ function fillSheetSelects(){
 function renderAll(){
     renderList();
     renderProps();
+    renderHitboxes();
     renderFrames();
     renderSheet();
     $('undoBtn').disabled = !state.undo.length;
@@ -502,7 +548,8 @@ function renderFrames(){
     $('frameCount').textContent = '(' + a.frames.length + ')';
     a.frames.forEach(function(f, i){
         var el = document.createElement('div');
-        el.className = 'frame' + (i === state.selected ? ' sel' : '');
+        el.className = 'frame' + (i === state.selected ? ' sel' : '') + (hitboxesAt(a, i + 1).length ? ' hit' : '');
+        if(hitboxesAt(a, i + 1).length){ el.title = 'zone de coup active sur cette image'; }
         el.draggable = true;
         el.dataset.i = i;
         var c = document.createElement('canvas');
@@ -610,10 +657,154 @@ function drawPreview(){
     var size = Math.min(520, Math.max(340, Math.max(w, h)));
     if(cv.width !== size){ cv.width = size; cv.height = size; }
     drawFrame(ctx, a.sheet, frameNum(a.frames[preview.pos]), (size - w) / 2, (size - h) / 2, w, h, $('flipPreview').checked);
+    drawOverlays(ctx, a, size, zoom);
     var f = a.frames[preview.pos];
+    var active = hitboxesAt(a, preview.pos + 1);
     $('readout').innerHTML = 'image <b>' + (preview.pos + 1) + '</b> / ' + a.frames.length + ' · n° <b>' + frameNum(f) + '</b> de la planche · '
-        + '<b>' + Math.round(1000 / a.frameRate + frameDur(f)) + '</b> ms' + (preview.pauseUntil ? ' · (fin, rejoue…)' : '');
+        + '<b>' + Math.round(1000 / a.frameRate + frameDur(f)) + '</b> ms' + (preview.pauseUntil ? ' · (fin, rejoue…)' : '')
+        + (active.length ? ' · <span style="color:var(--red)">zone de coup active</span>' : '');
     document.querySelectorAll('#frames .frame').forEach(function(el){ el.classList.toggle('playing', Number(el.dataset.i) === preview.pos); });
+    document.querySelectorAll('#hbRows tr').forEach(function(tr){
+        var hb = (a.hitboxes || [])[Number(tr.dataset.i)];
+        tr.classList.toggle('on', !!hb && active.indexOf(hb) !== -1);
+    });
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// ZONES DE COUP (champ "hitboxes" : { from, to, x, y, w, h }, voir js/animations.js)
+// x, y : centre de la zone par rapport au centre de l'image, en pixels de la planche, image sans miroir
+// ---------------------------------------------------------------------------------------------------------
+var hbDrag = null;          // glisser en cours : { i, mode: 'move' | coin, start, orig, before }
+function hitboxesAt(a, index){ return (a.hitboxes || []).filter(function(hb){ return index >= hb.from && index <= hb.to; }); }
+// Repère de l'aperçu : centre de l'image, zoom, miroir
+function previewFrame(a){
+    var cv = $('previewCanvas');
+    return { cx: cv.width / 2, cy: cv.height / 2, z: Number($('zoom').value), sx: $('flipPreview').checked ? -1 : 1 };
+}
+function hbRect(hb, pf){                                // rectangle de la zone dans le canvas
+    var cx = pf.cx + pf.sx * hb.x * pf.z, cy = pf.cy + hb.y * pf.z;
+    return { x: cx - hb.w * pf.z / 2, y: cy - hb.h * pf.z / 2, w: hb.w * pf.z, h: hb.h * pf.z };
+}
+function drawOverlays(ctx, a, size, zoom){
+    var info = state.sheets[a.sheet].info;
+    var pf = previewFrame(a);
+    if($('bodyShow').checked && info.body){                                     // corps (boîte de collision)
+        ctx.save();
+        ctx.setLineDash([4, 3]); ctx.strokeStyle = '#7fe0ff'; ctx.lineWidth = 1;
+        ctx.strokeRect(pf.cx - info.body.w * zoom / 2 + .5, pf.cy - info.body.h * zoom / 2 + .5, info.body.w * zoom, info.body.h * zoom);
+        ctx.restore();
+    }
+    if(!$('hbShow').checked){ return; }
+    var index = preview.pos + 1;
+    (a.hitboxes || []).forEach(function(hb, i){
+        var on = index >= hb.from && index <= hb.to, sel = i === state.hbSel;
+        if(!on && !sel){ return; }
+        var r = hbRect(hb, pf);
+        ctx.save();
+        if(on){ ctx.fillStyle = 'rgba(228, 83, 59, 0.28)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
+        else { ctx.setLineDash([5, 4]); }                                       // sélectionnée mais pas active sur cette image
+        ctx.strokeStyle = sel ? '#FEE761' : '#E4533B'; ctx.lineWidth = sel ? 2 : 1.5;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = sel ? '#FEE761' : '#E4533B';
+        ctx.font = '11px monospace';
+        ctx.fillText(String(i + 1), r.x + 3, r.y + 12);
+        if(sel){ hbCorners(r).forEach(function(c){ ctx.fillRect(c.x - 4, c.y - 4, 8, 8); }); }
+        ctx.restore();
+    });
+}
+function hbCorners(r){
+    return [{ k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y }, { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h }];
+}
+function canvasPoint(e){
+    var cv = $('previewCanvas'), b = cv.getBoundingClientRect();
+    return { x: (e.clientX - b.left) * cv.width / b.width, y: (e.clientY - b.top) * cv.height / b.height };
+}
+// Ce qui est sous la souris : coin de la zone sélectionnée, sinon une zone visible
+function hbHit(a, p){
+    if(!a || !a.hitboxes || !$('hbShow').checked){ return null; }
+    var pf = previewFrame(a), index = preview.pos + 1;
+    var sel = a.hitboxes[state.hbSel];
+    if(sel){
+        var c = hbCorners(hbRect(sel, pf)).find(function(c){ return Math.abs(p.x - c.x) <= 6 && Math.abs(p.y - c.y) <= 6; });
+        if(c){ return { i: state.hbSel, mode: c.k }; }
+    }
+    for(var i = a.hitboxes.length - 1; i >= 0; i--){
+        var hb = a.hitboxes[i];
+        if(!(index >= hb.from && index <= hb.to) && i !== state.hbSel){ continue; }
+        var r = hbRect(hb, pf);
+        if(p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h){ return { i: i, mode: 'move' }; }
+    }
+    return null;
+}
+function hbDragMove(e){
+    var a = currentAnim(); if(!hbDrag || !a){ return; }
+    var p = canvasPoint(e), pf = previewFrame(a), hb = a.hitboxes[hbDrag.i], o = hbDrag.orig;
+    if(hbDrag.mode === 'move'){
+        hb.x = Math.round(o.x + pf.sx * (p.x - hbDrag.start.x) / pf.z);
+        hb.y = Math.round(o.y + (p.y - hbDrag.start.y) / pf.z);
+    }else{
+        // coin opposé fixe ; positions en pixels de la planche (miroir compris)
+        var mx = pf.sx * (p.x - pf.cx) / pf.z, my = (p.y - pf.cy) / pf.z;
+        var left = o.x - o.w / 2, right = o.x + o.w / 2, top = o.y - o.h / 2, bottom = o.y + o.h / 2;
+        var west = hbDrag.mode.charAt(1) === 'w', north = hbDrag.mode.charAt(0) === 'n';
+        if(pf.sx < 0){ west = !west; }                                          // aperçu en miroir : gauche et droite inversées
+        var fx = west ? right : left, fy = north ? bottom : top;                // coin qui ne bouge pas
+        var w = Math.max(2, Math.round(Math.abs(mx - fx))), h = Math.max(2, Math.round(Math.abs(my - fy)));
+        hb.w = w; hb.h = h;
+        hb.x = Math.round(mx < fx ? fx - w / 2 : fx + w / 2);
+        hb.y = Math.round(my < fy ? fy - h / 2 : fy + h / 2);
+    }
+    renderHitboxes();
+}
+function hbDragEnd(){
+    if(!hbDrag){ return; }
+    var before = hbDrag.before; hbDrag = null;
+    if(before !== snapshot()){
+        state.undo.push(before); state.redo = [];
+        markDirty(); renderAll();
+    }
+}
+
+function renderHitboxes(){
+    var a = currentAnim();
+    var list = a ? (a.hitboxes || []) : [];
+    $('hbAddBtn').disabled = !a;
+    $('hbCount').textContent = list.length ? '(' + list.length + ')' : '';
+    if(state.hbSel >= list.length){ state.hbSel = -1; }
+    var focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('#hbRows') ? document.activeElement : null;
+    var focusKey = focused ? focused.closest('tr').dataset.i + ':' + focused.dataset.f : null;
+    $('hbRows').innerHTML = list.map(function(hb, i){
+        var input = function(f, min){ return '<td><input type="number" step="1"' + (min !== undefined ? ' min="' + min + '"' : '') + ' data-f="' + f + '" value="' + hb[f] + '"></td>'; };
+        return '<tr data-i="' + i + '"' + (i === state.hbSel ? ' class="sel"' : '') + '><td><span class="dot" title="active sur l\'image affichée"></span> ' + (i + 1) + '</td>'
+             + input('from', 1) + input('to', 1) + input('x') + input('y') + input('w', 1) + input('h', 1)
+             + '<td><button data-act="hbdel" title="Supprimer cette zone">✕</button></td></tr>';
+    }).join('');
+    if(focusKey){                                                               // garde le champ en cours de saisie
+        var parts = focusKey.split(':');
+        var el = $('hbRows').querySelector('tr[data-i="' + parts[0] + '"] input[data-f="' + parts[1] + '"]');
+        if(el){ el.focus(); }
+    }
+    $('hbEmpty').textContent = a && !list.length ? 'Aucune zone de coup : cette animation ne touche personne.' : '';
+    var info = a && state.sheets[a.sheet] ? state.sheets[a.sheet].info : null;
+    $('hbScale').textContent = info && info.scale ? info.scale : 1;
+    // héros : seules ces attaques prennent leur zone ici, les autres la placent dans le code (js/player.js)
+    var heroCoded = a && a.sheet === 'hero' && ['attackOne', 'attackTwo', 'attackThree'].indexOf(a.key) === -1;
+    $('hbWarn').classList.toggle('hidden', !heroCoded || !list.length);
+    $('hbWarn').textContent = 'Héros : pour l\'instant, seules attackOne, attackTwo et attackThree prennent leur zone de coup ici. '
+        + 'Pour « ' + (a ? a.key : '') + ' », le code du jeu place aussi la zone lui-même : les deux se mélangeraient.';
+}
+function addHitbox(){
+    var a = currentAnim(); if(!a){ return; }
+    var info = state.sheets[a.sheet].info;
+    var dir = info.facing === 'left' ? -1 : 1;
+    var index = Math.min(preview.pos + 1, Math.max(1, a.frames.length));
+    mutate(function(a){
+        a.hitboxes = a.hitboxes || [];
+        a.hitboxes.push({ from: index, to: index, x: dir * Math.round(info.frameWidth * 0.15), y: 0,
+                          w: Math.round(info.frameWidth * 0.25), h: Math.round(info.frameHeight * 0.25) });
+        state.hbSel = a.hitboxes.length - 1;
+    }, true);
 }
 function loop(t){
     var dt = preview.last ? Math.min(100, t - preview.last) : 0;
@@ -627,7 +818,7 @@ function loop(t){
 // ACTIONS
 // ---------------------------------------------------------------------------------------------------------
 function selectAnim(key){
-    state.current = key; state.selected = -1;
+    state.current = key; state.selected = -1; state.hbSel = -1;
     renderList.noScroll = true; renderAll(); renderList.noScroll = false;
     restartPreview();
     if(!preview.playing){ togglePlay(); }
@@ -774,6 +965,61 @@ function bind(){
     });
     frames.addEventListener('dragend', function(){ dragFrom = -1; frames.querySelectorAll('.dragover').forEach(function(x){ x.classList.remove('dragover'); }); });
 
+
+    // zones de coup
+    $('hbAddBtn').addEventListener('click', addHitbox);
+    $('hbRows').addEventListener('click', function(e){
+        var tr = e.target.closest('tr'); if(!tr){ return; }
+        var i = Number(tr.dataset.i);
+        if(e.target.dataset.act === 'hbdel'){
+            mutate(function(a){
+                a.hitboxes.splice(i, 1);
+                if(!a.hitboxes.length){ delete a.hitboxes; }
+                state.hbSel = -1;
+            }, true);
+            return;
+        }
+        var a = currentAnim(), hb = a.hitboxes[i];
+        var changedSel = state.hbSel !== i;
+        state.hbSel = i;
+        if(changedSel && e.target.tagName !== 'INPUT'){                         // affiche la 1re image de la zone
+            preview.playing = false; $('playBtn').textContent = '▶ Lecture';
+            preview.pauseUntil = 0; preview.elapsed = 0;
+            preview.pos = Math.max(0, Math.min(a.frames.length - 1, hb.from - 1));
+        }
+        if(changedSel){ $('hbRows').querySelectorAll('tr').forEach(function(r){ r.classList.toggle('sel', Number(r.dataset.i) === i); }); }
+    });
+    $('hbRows').addEventListener('change', function(e){
+        var f = e.target.dataset.f; if(!f){ return; }
+        var i = Number(e.target.closest('tr').dataset.i);
+        var v = Math.round(Number(e.target.value));
+        if(!isFinite(v)){ renderHitboxes(); return; }
+        if(f === 'w' || f === 'h' || f === 'from' || f === 'to'){ v = Math.max(1, v); }
+        mutate(function(a){
+            var hb = a.hitboxes[i];
+            hb[f] = v;
+            if(f === 'from' && hb.to < v){ hb.to = v; }
+            if(f === 'to' && hb.from > v){ hb.from = v; }
+            state.hbSel = i;
+        }, true);
+    });
+    var cv = $('previewCanvas');
+    cv.addEventListener('mousedown', function(e){
+        var a = currentAnim(), hit = hbHit(a, canvasPoint(e));
+        if(!hit){ return; }
+        e.preventDefault();
+        preview.playing = false; $('playBtn').textContent = '▶ Lecture'; preview.pauseUntil = 0;
+        if(state.hbSel !== hit.i){ state.hbSel = hit.i; renderHitboxes(); }
+        var hb = a.hitboxes[hit.i];
+        hbDrag = { i: hit.i, mode: hit.mode, start: canvasPoint(e), orig: { x: hb.x, y: hb.y, w: hb.w, h: hb.h }, before: snapshot() };
+    });
+    window.addEventListener('mousemove', function(e){
+        if(hbDrag){ hbDragMove(e); return; }
+        if(e.target !== cv){ return; }
+        var hit = hbHit(currentAnim(), canvasPoint(e));
+        cv.style.cursor = !hit ? '' : hit.mode === 'move' ? 'move' : (hit.mode === 'nw' || hit.mode === 'se' ? 'nwse-resize' : 'nesw-resize');
+    });
+    window.addEventListener('mouseup', hbDragEnd);
     $('sheetGrid').addEventListener('click', function(e){ var c = e.target.closest('.cell'); if(c){ sheetClick(Number(c.dataset.n)); } });
     $('cellSize').addEventListener('input', function(){ $('sheetGrid').style.setProperty('--cell', this.value + 'px'); });
     $('hideEmpty').addEventListener('change', renderSheet);
