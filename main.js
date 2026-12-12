@@ -1,5 +1,5 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.64';
+var GAME_VERSION = '0.65';
 var GAME_VERSION_DATE = '12.12.26';
 
 // POINT D'ENTRÉE : chargé en dernier (après js/*.js, voir index.html), quand toutes les fonctions existent.

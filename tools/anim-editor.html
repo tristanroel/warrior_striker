@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Warrior Striker : éditeur d'animations</title>
+<style>
+@font-face { font-family: PixelFont; src: url('../assets/font/I-pixel-u.ttf'); }
+:root {
+    --bg: #2b2b2b; --panel: #353535; --panel2: #3d3d3d; --line: #4a4a4a; --text: #eeeeee; --dim: #9a9a9a;
+    --gold: #FEE761; --gold2: #F5BC60; --blue: #AABBEE; --red: #E4533B; --sel: #FEE76133;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; text-decoration: none; }
+button { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--gold); }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: #5a4f12; border-color: var(--gold); color: var(--gold); }
+input, select, textarea { background: #262626; border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+input[type=number] { width: 70px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+h1 { font: 18px PixelFont, monospace; color: var(--gold); margin: 0; letter-spacing: 1px; }
+h2 { font: 13px PixelFont, monospace; color: var(--blue); margin: 0 0 8px; letter-spacing: 1px; text-transform: uppercase; }
+.app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header .spacer { flex: 1; }
+#status { color: var(--dim); }
+#status.dirty { color: var(--gold2); }
+#status.error { color: var(--red); }
+.main { display: grid; grid-template-columns: 250px 1fr; min-height: 0; }
+aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+aside .tools { padding: 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
+aside .tools .row { display: flex; gap: 6px; }
+aside .tools .row > * { flex: 1; }
+#animList { overflow: auto; flex: 1; padding: 4px 0; }
+.group { padding: 8px 10px 3px; color: var(--blue); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+.item { padding: 3px 10px 3px 16px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+.item:hover { background: #ffffff0d; }
+.item.active { background: var(--sel); color: var(--gold); }
+.item .n { color: var(--dim); font-size: 11px; }
+.item.changed .k::after { content: ' •'; color: var(--gold2); }
+section.work { overflow: auto; padding: 12px; display: grid; gap: 12px; grid-template-columns: auto 1fr; align-content: start; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.span2 { grid-column: 1 / -1; }
+#previewCanvas { display: block; background: repeating-conic-gradient(#3a3a3a 0 25%, #303030 0 50%) 0 0 / 16px 16px; border-radius: 4px; image-rendering: pixelated; }
+.controls { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.readout { color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.readout b { color: var(--text); font-weight: normal; }
+.props { display: grid; grid-template-columns: 110px 1fr; gap: 7px 10px; align-items: center; }
+.props label { color: var(--dim); }
+.props textarea { width: 100%; min-height: 54px; resize: vertical; }
+.props .inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.warn { margin-top: 10px; padding: 7px 9px; border-left: 3px solid var(--gold2); background: #F5BC6014; color: #e6d3a8; font-size: 12px; }
+.warn.red { border-color: var(--red); background: #E4533B1a; color: #f0b4a8; }
+.hidden { display: none !important; }
+#frames { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; min-height: 150px; align-items: flex-start; }
+.frame { flex: none; width: 104px; background: var(--panel2); border: 2px solid transparent; border-radius: 6px; padding: 4px; position: relative; cursor: pointer; }
+.frame.sel { border-color: var(--gold); }
+.frame.playing { box-shadow: 0 0 0 2px var(--blue) inset; }
+.frame.dragover { border-color: var(--blue); border-style: dashed; }
+.frame canvas { display: block; width: 92px; height: 92px; background: repeating-conic-gradient(#3a3a3a 0 25%, #303030 0 50%) 0 0 / 12px 12px; border-radius: 3px; image-rendering: pixelated; }
+.frame .idx { position: absolute; top: 6px; left: 7px; font: 11px PixelFont, monospace; color: var(--gold); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.frame .num { font-size: 11px; color: var(--dim); margin-top: 3px; display: flex; justify-content: space-between; align-items: center; }
+.frame .dur { width: 100%; margin-top: 3px; font-size: 11px; padding: 1px 4px; }
+.frame .btns { display: flex; justify-content: space-between; margin-top: 3px; }
+.frame .btns button { padding: 0 6px; font-size: 11px; }
+.addframe { flex: none; width: 104px; height: 150px; border: 2px dashed var(--line); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--dim); text-align: center; padding: 8px; font-size: 12px; }
+#sheetGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell, 84px), 1fr)); gap: 4px; max-height: 520px; overflow: auto; padding: 2px; }
+.cell { position: relative; background: repeating-conic-gradient(#3a3a3a 0 25%, #303030 0 50%) 0 0 / 12px 12px; border: 2px solid transparent; border-radius: 4px; cursor: pointer; }
+.cell canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: pixelated; }
+.cell .num { position: absolute; top: 2px; left: 4px; font: 10px PixelFont, monospace; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.cell.used { border-color: #AABBEE88; }
+.cell.used .num { color: var(--blue); }
+.cell.current { border-color: var(--gold); }
+.cell.empty { opacity: .35; }
+.cell:hover { border-color: var(--gold2); }
+.sheetbar { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.sheetbar .hint { color: var(--dim); font-size: 12px; }
+#openPanel { max-width: 620px; margin: 60px auto; align-self: start; }
+#openPanel p { color: var(--dim); }
+kbd { background: #262626; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="app">
+    <header>
+        <h1>ÉDITEUR D'ANIMATIONS</h1>
+        <span id="status">Chargement…</span>
+        <span class="spacer"></span>
+        <button id="undoBtn" title="Annuler (Ctrl+Z)">↶ Annuler</button>
+        <button id="redoBtn" title="Rétablir (Ctrl+Y)">↷ Rétablir</button>
+        <button id="reloadBtn" title="Relire assets/animations.json">Recharger</button>
+        <button id="saveBtn" class="primary" title="Enregistrer assets/animations.json (Ctrl+S)">Enregistrer</button>
+        <a href="../index.html" target="_blank"><button>Ouvrir le jeu ↗</button></a>
+    </header>
+
+    <div id="openPanel" class="panel hidden">
+        <h2>Ouvrir le jeu</h2>
+        <p>La page est ouverte directement depuis le disque : le navigateur ne peut pas lire <code>assets/animations.json</code> tout seul.
+           Choisis le dossier du jeu (celui qui contient <code>index.html</code>) : l'éditeur pourra le lire et y enregistrer.</p>
+        <p>Autre solution : ouvrir cette page par le même serveur local que le jeu (par exemple Live Server dans VS Code), à l'adresse <code>…/tools/anim-editor.html</code>.</p>
+        <button id="pickDirBtn" class="primary">Choisir le dossier du jeu…</button>
+        <p id="openError" class="warn red hidden"></p>
+    </div>
+
+    <div class="main hidden" id="mainUI">
+        <aside>
+            <div class="tools">
+                <input id="search" placeholder="Rechercher (nom, image n°…)">
+                <select id="sheetFilter"><option value="">Toutes les planches</option></select>
+                <div class="row">
+                    <button id="newBtn" title="Nouvelle animation">+ Nouvelle</button>
+                    <button id="dupBtn" title="Dupliquer l'animation">Dupliquer</button>
+                </div>
+                <button id="delBtn" title="Supprimer l'animation">Supprimer</button>
+            </div>
+            <div id="animList"></div>
+        </aside>
+
+        <section class="work">
+            <div class="panel">
+                <h2>Aperçu</h2>
+                <canvas id="previewCanvas" width="340" height="340"></canvas>
+                <div class="controls">
+                    <button id="playBtn" title="Lecture / pause (Espace)">⏸ Pause</button>
+                    <button id="prevBtn" title="Image précédente (←)">◀</button>
+                    <button id="nextBtn" title="Image suivante (→)">▶</button>
+                    <button id="restartBtn" title="Rejouer depuis le début">⟲</button>
+                    <label title="Rejoue les animations qui ne bouclent pas"><input type="checkbox" id="loopPreview" checked> boucler l'aperçu</label>
+                    <label><input type="checkbox" id="flipPreview"> miroir</label>
+                </div>
+                <div class="controls">
+                    <label>Zoom <input type="range" id="zoom" min="0.5" max="4" step="0.25" value="2"></label>
+                    <label>Vitesse <select id="speed"><option value="0.25">x0.25</option><option value="0.5">x0.5</option><option value="1" selected>x1</option><option value="2">x2</option></select></label>
+                </div>
+                <div class="readout" id="readout"></div>
+            </div>
+
+            <div class="panel">
+                <h2>Propriétés</h2>
+                <div class="props">
+                    <label for="pKey">Nom (key)</label>
+                    <input id="pKey" spellcheck="false">
+                    <label for="pSheet">Planche</label>
+                    <select id="pSheet"></select>
+                    <label for="pRate">Images / seconde</label>
+                    <div class="inline"><input type="number" id="pRate" min="1" max="120" step="1"> <span id="msPerFrame" class="readout" style="margin:0"></span></div>
+                    <label for="pRepeat">Répétition</label>
+                    <div class="inline">
+                        <label><input type="checkbox" id="pLoop"> en boucle</label>
+                        <span id="repeatWrap">sinon rejouée <input type="number" id="pRepeat" min="0" step="1"> fois de plus</span>
+                    </div>
+                    <label for="pYoyo">Aller-retour</label>
+                    <div class="inline"><label><input type="checkbox" id="pYoyo"> yoyo (rejoue à l'envers)</label></div>
+                    <label>Durée totale</label>
+                    <span id="totalDur" class="readout" style="margin:0"></span>
+                    <label for="pNote">Note</label>
+                    <textarea id="pNote" placeholder="Remarque (affichée seulement ici)"></textarea>
+                </div>
+                <div id="renameWarn" class="warn red hidden"></div>
+                <div id="sheetWarn" class="warn hidden"></div>
+                <div class="warn">Le code du jeu appelle les animations par leur <b>nom</b> et suit la <b>position</b> des images dans certaines
+                    (fenêtre de coup des ennemis, pose allongée, fin d'attaque…). Changer le nombre ou l'ordre des images peut changer le comportement :
+                    teste dans le jeu après chaque modification.</div>
+            </div>
+
+            <div class="panel span2">
+                <h2>Images de l'animation <span id="frameCount" style="color:var(--dim)"></span></h2>
+                <div id="frames"></div>
+                <div class="readout">Clic : sélectionner · glisser-déposer : réordonner · <kbd>Suppr</kbd> : retirer l'image sélectionnée ·
+                    « +ms » : temps ajouté à cette image seulement</div>
+            </div>
+
+            <div class="panel span2">
+                <div class="sheetbar">
+                    <h2 style="margin:0">Planche <span id="sheetName" style="color:var(--gold)"></span></h2>
+                    <label><input type="radio" name="clickMode" value="add" checked> clic = ajouter (après la sélection)</label>
+                    <label><input type="radio" name="clickMode" value="replace"> clic = remplacer l'image sélectionnée</label>
+                    <label>Taille <input type="range" id="cellSize" min="48" max="160" step="8" value="84"></label>
+                    <label><input type="checkbox" id="hideEmpty"> masquer les cases vides</label>
+                    <span class="hint" id="sheetInfo"></span>
+                </div>
+                <div id="sheetGrid"></div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<script>
+'use strict';
+// ÉDITEUR D'ANIMATIONS de Warrior Striker : lit et enregistre assets/animations.json (lu par js/animations.js).
+// Fonctionne servi par un serveur local (fetch) ou ouvert depuis le disque (dossier choisi : File System Access API).
+
+var DATA_PATH = 'assets/animations.json';
+var state = {
+    data: null,            // contenu du fichier
+    original: null,        // animations telles qu'à l'ouverture (pour signaler les changements)
+    sheets: {},            // nom -> { info, img, cols, rows, count, empty: Set }
+    current: null,         // key de l'animation affichée
+    selected: -1,          // index de l'image sélectionnée dans l'animation
+    dirHandle: null,       // dossier du jeu (si choisi)
+    dirty: false,
+    undo: [], redo: [],
+};
+var preview = { playing: true, pos: 0, elapsed: 0, last: 0, pass: 0, dir: 1, pauseUntil: 0 };
+
+var $ = function(id){ return document.getElementById(id); };
+function setStatus(text, cls){ var s = $('status'); s.textContent = text; s.className = cls || ''; }
+function currentAnim(){ return state.data ? state.data.animations.find(function(a){ return a.key === state.current; }) : null; }
+function frameNum(f){ return typeof f === 'number' ? f : f.frame; }
+function frameDur(f){ return typeof f === 'number' ? 0 : (f.duration || 0); }
+function makeFrame(n, dur){ return dur ? { frame: n, duration: dur } : n; }
+
+// ---------------------------------------------------------------------------------------------------------
+// CHARGEMENT
+// ---------------------------------------------------------------------------------------------------------
+async function readText(path){
+    if(state.dirHandle){
+        var file = await fileHandleFor(path, false).then(function(h){ return h.getFile(); });
+        return file.text();
+    }
+    var r = await fetch('../' + path, { cache: 'no-store' });
+    if(!r.ok){ throw new Error(path + ' : ' + r.status); }
+    return r.text();
+}
+async function imageUrl(path){
+    if(state.dirHandle){
+        var file = await fileHandleFor(path, false).then(function(h){ return h.getFile(); });
+        return URL.createObjectURL(file);
+    }
+    return '../' + path;
+}
+async function fileHandleFor(path, create){
+    var parts = path.split('/');
+    var dir = state.dirHandle;
+    for(var i = 0; i < parts.length - 1; i++){ dir = await dir.getDirectoryHandle(parts[i]); }
+    return dir.getFileHandle(parts[parts.length - 1], { create: !!create });
+}
+function loadImage(url){
+    return new Promise(function(ok, ko){
+        var img = new Image();
+        img.onload = function(){ ok(img); };
+        img.onerror = function(){ ko(new Error('image introuvable : ' + url)); };
+        img.src = url;
+    });
+}
+
+async function loadAll(){
+    setStatus('Chargement…');
+    var text = await readText(DATA_PATH);
+    var data = JSON.parse(text);
+    if(!data.animations || !data.sheets){ throw new Error(DATA_PATH + ' : "animations" ou "sheets" manquant'); }
+    state.sheets = {};
+    for(var name of Object.keys(data.sheets)){
+        var info = data.sheets[name];
+        var img = await loadImage(await imageUrl(info.image));
+        var cols = Math.floor(img.width / info.frameWidth), rows = Math.floor(img.height / info.frameHeight);
+        state.sheets[name] = { info: info, img: img, cols: cols, rows: rows, count: cols * rows, empty: findEmptyFrames(img, info, cols, rows) };
+    }
+    state.data = data;
+    state.original = JSON.parse(JSON.stringify(data.animations));
+    state.undo = []; state.redo = [];
+    state.dirty = false;
+    if(!currentAnim()){ state.current = data.animations.length ? data.animations[0].key : null; }
+    state.selected = -1;
+    fillSheetSelects();
+    $('openPanel').classList.add('hidden');
+    $('mainUI').classList.remove('hidden');
+    renderAll();
+    restartPreview();
+    setStatus(data.animations.length + ' animations · ' + (state.dirHandle ? 'dossier : ' + state.dirHandle.name : 'servi par le serveur local'));
+}
+
+// Images entièrement transparentes (cases vides de la planche) : affichées en grisé
+function findEmptyFrames(img, info, cols, rows){
+    var empty = new Set();
+    try{
+        var c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        var ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        for(var r = 0; r < rows; r++){
+            for(var col = 0; col < cols; col++){
+                var d = ctx.getImageData(col * info.frameWidth, r * info.frameHeight, info.frameWidth, info.frameHeight).data;
+                var any = false;
+                for(var i = 3; i < d.length; i += 16){ if(d[i] !== 0){ any = true; break; } }
+                if(!any){ empty.add(r * cols + col); }
+            }
+        }
+    }catch(e){ /* image d'une autre origine : pas de détection */ }
+    return empty;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// ENREGISTREMENT : même mise en forme que le fichier d'origine (une animation par ligne)
+// ---------------------------------------------------------------------------------------------------------
+var ANIM_FIELD_ORDER = ['key', 'sheet', 'frameRate', 'repeat', 'yoyo', 'delay', 'repeatDelay', 'showOnStart', 'hideOnComplete', 'skipMissedFrames', 'frames', 'note'];
+function orderedAnim(a){
+    var o = {};
+    ANIM_FIELD_ORDER.forEach(function(k){ if(a[k] !== undefined && a[k] !== '' && !(k === 'yoyo' && a[k] === false)){ o[k] = a[k]; } });
+    Object.keys(a).forEach(function(k){ if(!(k in o) && ANIM_FIELD_ORDER.indexOf(k) === -1 && k.charAt(0) !== '_'){ o[k] = a[k]; } });   // _ : interne à l'éditeur
+    return o;
+}
+function serialize(){
+    var d = state.data;
+    var out = ['{'];
+    Object.keys(d).forEach(function(k){
+        if(k !== 'sheets' && k !== 'animations'){ out.push('  ' + JSON.stringify(k) + ': ' + JSON.stringify(d[k]) + ','); }
+    });
+    var names = Object.keys(d.sheets);
+    var pad = Math.max.apply(null, names.map(function(n){ return n.length; })) + 3;
+    out.push('  "sheets": {');
+    out.push(names.map(function(n){
+        var label = (JSON.stringify(n) + ':').padEnd(pad);
+        return '    ' + label + ' ' + JSON.stringify(d.sheets[n]).replace(/,"/g, ', "').replace(/^\{/, '{ ').replace(/\}$/, ' }').replace(/":/g, '": ');
+    }).join(',\n'));
+    out.push('  },');
+    out.push('  "animations": [');
+    out.push(d.animations.map(function(a){ return '    ' + JSON.stringify(orderedAnim(a)); }).join(',\n'));
+    out.push('  ]');
+    out.push('}');
+    return out.join('\n') + '\n';
+}
+
+async function save(){
+    var problems = validate();
+    if(problems.length){ alert('Impossible d\'enregistrer :\n\n' + problems.join('\n')); return; }
+    var text = serialize();
+    try{
+        if(!state.dirHandle && window.showDirectoryPicker){
+            alert('Choisis le dossier du jeu (celui qui contient index.html) pour y enregistrer assets/animations.json.');
+            var dir = await window.showDirectoryPicker({ id: 'warrior-striker', mode: 'readwrite' });
+            try{ await dir.getDirectoryHandle('assets').then(function(a){ return a.getFileHandle('animations.json'); }); }
+            catch(e){ alert('Ce dossier ne contient pas assets/animations.json : ce n\'est pas le dossier du jeu.'); return; }
+            state.dirHandle = dir;
+        }
+        if(state.dirHandle){
+            if(state.dirHandle.requestPermission && (await state.dirHandle.requestPermission({ mode: 'readwrite' })) !== 'granted'){
+                throw new Error('écriture refusée');
+            }
+            var h = await fileHandleFor(DATA_PATH, false);
+            var w = await h.createWritable();
+            await w.write(text);
+            await w.close();
+            state.dirty = false;
+            state.original = JSON.parse(JSON.stringify(state.data.animations));
+            setStatus('Enregistré dans ' + state.dirHandle.name + '/' + DATA_PATH + ' à ' + new Date().toLocaleTimeString() + ' : recharge le jeu pour voir le résultat');
+            renderList();
+            return;
+        }
+    }catch(e){
+        if(e && e.name === 'AbortError'){ return; }
+        setStatus('Erreur d\'enregistrement : ' + e.message, 'error');
+        return;
+    }
+    // navigateur sans accès aux fichiers : téléchargement
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = 'animations.json';
+    a.click();
+    setStatus('Téléchargé : remplace assets/animations.json par ce fichier', 'dirty');
+}
+
+function validate(){
+    var problems = [];
+    var seen = {};
+    state.data.animations.forEach(function(a){
+        if(!a.key){ problems.push('- une animation n\'a pas de nom'); }
+        else if(seen[a.key]){ problems.push('- nom en double : ' + a.key); }
+        seen[a.key] = true;
+        if(!a.frames.length){ problems.push('- ' + a.key + ' : aucune image'); }
+        if(!(a.frameRate > 0)){ problems.push('- ' + a.key + ' : images / seconde invalide'); }
+        var sh = state.sheets[a.sheet];
+        if(!sh){ problems.push('- ' + a.key + ' : planche inconnue (' + a.sheet + ')'); }
+        else if(a.frames.some(function(f){ return frameNum(f) < 0 || frameNum(f) >= sh.count; })){ problems.push('- ' + a.key + ' : image hors de la planche'); }
+    });
+    return problems;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// MODIFICATIONS ET HISTORIQUE
+// ---------------------------------------------------------------------------------------------------------
+function snapshot(){ return JSON.stringify({ animations: state.data.animations, current: state.current, selected: state.selected }); }
+function restore(s){
+    var o = JSON.parse(s);
+    state.data.animations = o.animations; state.current = o.current; state.selected = o.selected;
+    markDirty(); renderAll(); restartPreview();
+}
+function mutate(fn, keepPreview){
+    state.undo.push(snapshot());
+    if(state.undo.length > 200){ state.undo.shift(); }
+    state.redo = [];
+    fn(currentAnim());
+    markDirty();
+    renderAll();
+    if(!keepPreview){ restartPreview(); }
+}
+function undo(){ if(state.undo.length){ state.redo.push(snapshot()); restore(state.undo.pop()); } }
+function redo(){ if(state.redo.length){ state.undo.push(snapshot()); restore(state.redo.pop()); } }
+function markDirty(){
+    state.dirty = JSON.stringify(state.data.animations) !== JSON.stringify(state.original);
+    setStatus(state.dirty ? 'Modifications non enregistrées' : 'Aucune modification', state.dirty ? 'dirty' : '');
+}
+function isChanged(a){
+    var o = state.original.find(function(x){ return x.key === a.key; });
+    return !o || JSON.stringify(orderedAnim(o)) !== JSON.stringify(orderedAnim(a));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// AFFICHAGE
+// ---------------------------------------------------------------------------------------------------------
+function fillSheetSelects(){
+    var names = Object.keys(state.sheets);
+    var opts = names.map(function(n){ return '<option value="' + n + '">' + n + ' (' + state.sheets[n].info.image.split('/').pop() + ')</option>'; }).join('');
+    $('pSheet').innerHTML = opts;
+    $('sheetFilter').innerHTML = '<option value="">Toutes les planches</option>' + opts;
+}
+
+function renderAll(){
+    renderList();
+    renderProps();
+    renderFrames();
+    renderSheet();
+    $('undoBtn').disabled = !state.undo.length;
+    $('redoBtn').disabled = !state.redo.length;
+}
+
+function renderList(){
+    var q = $('search').value.trim().toLowerCase();
+    var filter = $('sheetFilter').value;
+    var groups = {};
+    state.data.animations.forEach(function(a){
+        if(filter && a.sheet !== filter){ return; }
+        if(q && a.key.toLowerCase().indexOf(q) === -1 && !a.frames.some(function(f){ return String(frameNum(f)) === q; })){ return; }
+        (groups[a.sheet] = groups[a.sheet] || []).push(a);
+    });
+    var html = '';
+    Object.keys(groups).forEach(function(sheet){
+        html += '<div class="group">' + sheet + ' · ' + groups[sheet].length + '</div>';
+        groups[sheet].forEach(function(a){
+            html += '<div class="item' + (a.key === state.current ? ' active' : '') + (isChanged(a) ? ' changed' : '') + '" data-key="' + escapeAttr(a.key) + '">'
+                  + '<span class="k">' + escapeHtml(a.key) + '</span><span class="n">' + a.frames.length + ' img' + (a.repeat === -1 ? ' · ∞' : '') + '</span></div>';
+        });
+    });
+    $('animList').innerHTML = html || '<div class="group">aucune animation</div>';
+    var active = $('animList').querySelector('.active');
+    if(active && !renderList.noScroll){ active.scrollIntoView({ block: 'nearest' }); }
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function escapeAttr(s){ return escapeHtml(s); }
+
+function renderProps(){
+    var a = currentAnim();
+    var dis = !a;
+    ['pKey', 'pSheet', 'pRate', 'pLoop', 'pRepeat', 'pYoyo', 'pNote', 'dupBtn', 'delBtn'].forEach(function(id){ $(id).disabled = dis; });
+    if(!a){ return; }
+    if(document.activeElement !== $('pKey')){ $('pKey').value = a.key; }
+    $('pSheet').value = a.sheet;
+    if(document.activeElement !== $('pRate')){ $('pRate').value = a.frameRate; }
+    $('pLoop').checked = a.repeat === -1;
+    $('repeatWrap').classList.toggle('hidden', a.repeat === -1);
+    if(document.activeElement !== $('pRepeat')){ $('pRepeat').value = a.repeat === -1 ? 0 : (a.repeat || 0); }
+    $('pYoyo').checked = !!a.yoyo;
+    if(document.activeElement !== $('pNote')){ $('pNote').value = a.note || ''; }
+    var ms = 1000 / a.frameRate;
+    $('msPerFrame').textContent = Math.round(ms * 10) / 10 + ' ms par image';
+    var once = a.frames.reduce(function(t, f){ return t + ms + frameDur(f); }, 0) * (a.yoyo ? 2 : 1);
+    $('totalDur').textContent = Math.round(once) + ' ms' + (a.repeat === -1 ? ' par tour (en boucle)' : (a.repeat > 0 ? ' × ' + (a.repeat + 1) + ' = ' + Math.round(once * (a.repeat + 1)) + ' ms' : ''));
+    var orig = state.original.find(function(x){ return x.key === a.key; });
+    var renamedFrom = a._renamedFrom;
+    $('renameWarn').classList.toggle('hidden', !renamedFrom);
+    if(renamedFrom){ $('renameWarn').innerHTML = 'Renommée (avant : <b>' + escapeHtml(renamedFrom) + '</b>) : le code du jeu qui joue « ' + escapeHtml(renamedFrom) + ' » ne la trouvera plus.'; }
+    var gen = state.sheets[a.sheet] && state.sheets[a.sheet].info.generated;
+    $('sheetWarn').classList.toggle('hidden', !gen);
+    if(gen){ $('sheetWarn').textContent = 'Planche « ' + a.sheet + ' » : ' + gen + '. L\'aperçu montre l\'image d\'origine.'; }
+    void orig;
+}
+
+function drawFrame(ctx, sheetName, n, dx, dy, dw, dh, flip){
+    var sh = state.sheets[sheetName];
+    if(!sh || n < 0 || n >= sh.count){ return; }
+    var fw = sh.info.frameWidth, fh = sh.info.frameHeight;
+    var sx = (n % sh.cols) * fw, sy = Math.floor(n / sh.cols) * fh;
+    ctx.imageSmoothingEnabled = false;
+    ctx.save();
+    if(flip){ ctx.translate(dx * 2 + dw, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(sh.img, sx, sy, fw, fh, dx, dy, dw, dh);
+    ctx.restore();
+}
+function fitInto(sheetName, size){
+    var info = state.sheets[sheetName].info;
+    var s = Math.min(size / info.frameWidth, size / info.frameHeight);
+    return { w: info.frameWidth * s, h: info.frameHeight * s, x: (size - info.frameWidth * s) / 2, y: (size - info.frameHeight * s) / 2 };
+}
+
+function renderFrames(){
+    var a = currentAnim();
+    var box = $('frames');
+    box.innerHTML = '';
+    if(!a){ $('frameCount').textContent = ''; return; }
+    $('frameCount').textContent = '(' + a.frames.length + ')';
+    a.frames.forEach(function(f, i){
+        var el = document.createElement('div');
+        el.className = 'frame' + (i === state.selected ? ' sel' : '');
+        el.draggable = true;
+        el.dataset.i = i;
+        var c = document.createElement('canvas');
+        c.width = 92; c.height = 92;
+        var fit = fitInto(a.sheet, 92);
+        drawFrame(c.getContext('2d'), a.sheet, frameNum(f), fit.x, fit.y, fit.w, fit.h, false);
+        el.appendChild(c);
+        el.insertAdjacentHTML('beforeend',
+            '<span class="idx">' + (i + 1) + '</span>'
+          + '<div class="num"><span>image ' + frameNum(f) + '</span></div>'
+          + '<input class="dur" type="number" min="0" step="10" placeholder="+ms" title="Temps ajouté à cette image (ms)" value="' + (frameDur(f) || '') + '">'
+          + '<div class="btns"><button data-act="left" title="Déplacer à gauche">◀</button><button data-act="dup" title="Dupliquer cette image">⧉</button>'
+          + '<button data-act="del" title="Retirer">✕</button><button data-act="right" title="Déplacer à droite">▶</button></div>');
+        box.appendChild(el);
+    });
+    var add = document.createElement('div');
+    add.className = 'addframe';
+    add.textContent = 'Clique une image de la planche ci-dessous pour l\'ajouter';
+    box.appendChild(add);
+}
+
+function renderSheet(){
+    var a = currentAnim();
+    var grid = $('sheetGrid');
+    if(!a){ grid.innerHTML = ''; return; }
+    var sh = state.sheets[a.sheet];
+    $('sheetName').textContent = a.sheet;
+    $('sheetInfo').textContent = sh.info.image + ' · ' + sh.count + ' cases de ' + sh.info.frameWidth + '×' + sh.info.frameHeight;
+    var used = new Set(a.frames.map(frameNum));
+    var sel = state.selected >= 0 && a.frames[state.selected] !== undefined ? frameNum(a.frames[state.selected]) : -1;
+    var hideEmpty = $('hideEmpty').checked;
+    // les cases sont recréées seulement si la planche change (sinon on met à jour les classes)
+    if(grid.dataset.sheet !== a.sheet || grid.dataset.hide !== String(hideEmpty)){
+        grid.dataset.sheet = a.sheet; grid.dataset.hide = String(hideEmpty);
+        grid.innerHTML = '';
+        var size = 96;
+        for(var n = 0; n < sh.count; n++){
+            if(hideEmpty && sh.empty.has(n)){ continue; }
+            var cell = document.createElement('div');
+            cell.className = 'cell' + (sh.empty.has(n) ? ' empty' : '');
+            cell.dataset.n = n;
+            cell.title = 'image ' + n;
+            var c = document.createElement('canvas');
+            c.width = size; c.height = size;
+            var fit = fitInto(a.sheet, size);
+            drawFrame(c.getContext('2d'), a.sheet, n, fit.x, fit.y, fit.w, fit.h, false);
+            cell.appendChild(c);
+            cell.insertAdjacentHTML('beforeend', '<span class="num">' + n + '</span>');
+            grid.appendChild(cell);
+        }
+    }
+    grid.querySelectorAll('.cell').forEach(function(cell){
+        var n = Number(cell.dataset.n);
+        cell.classList.toggle('used', used.has(n));
+        cell.classList.toggle('current', n === sel);
+    });
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// APERÇU (même minutage que Phaser : 1000 / images par seconde, + la durée ajoutée de chaque image)
+// ---------------------------------------------------------------------------------------------------------
+function restartPreview(){
+    preview.pos = 0; preview.elapsed = 0; preview.pass = 0; preview.dir = 1; preview.pauseUntil = 0;
+    drawPreview();
+}
+function stepPreview(dt){
+    var a = currentAnim();
+    if(!a || !a.frames.length){ return; }
+    var now = performance.now();
+    if(preview.pauseUntil){
+        if(now < preview.pauseUntil){ return; }
+        preview.pauseUntil = 0; preview.pos = 0; preview.pass = 0; preview.dir = 1; preview.elapsed = 0;
+    }
+    preview.elapsed += dt * Number($('speed').value);
+    var guard = 0;
+    while(guard++ < 500){
+        var f = a.frames[preview.pos];
+        var ms = 1000 / a.frameRate + frameDur(f);
+        if(preview.elapsed < ms){ break; }
+        preview.elapsed -= ms;
+        if(!advance(a)){ break; }
+    }
+}
+function advance(a){                                    // renvoie false quand l'animation est terminée
+    var n = a.frames.length;
+    var next = preview.pos + preview.dir;
+    if(next >= 0 && next < n){ preview.pos = next; return true; }
+    if(a.yoyo && preview.dir === 1 && n > 1){ preview.dir = -1; preview.pos = n - 2; return true; }
+    preview.pass++;
+    if(a.repeat === -1 || preview.pass <= (a.repeat || 0)){ preview.dir = 1; preview.pos = 0; return true; }
+    if($('loopPreview').checked){ preview.pauseUntil = performance.now() + 600; }   // fin : courte pause puis rejoue
+    else { preview.playing = false; $('playBtn').textContent = '▶ Lecture'; }
+    preview.elapsed = 0;
+    return false;
+}
+function drawPreview(){
+    var a = currentAnim();
+    var cv = $('previewCanvas'), ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if(!a || !a.frames.length){ $('readout').textContent = a ? 'aucune image' : ''; return; }
+    if(preview.pos >= a.frames.length){ preview.pos = 0; }
+    var info = state.sheets[a.sheet].info;
+    var zoom = Number($('zoom').value);
+    var w = info.frameWidth * zoom, h = info.frameHeight * zoom;
+    var size = Math.min(520, Math.max(340, Math.max(w, h)));
+    if(cv.width !== size){ cv.width = size; cv.height = size; }
+    drawFrame(ctx, a.sheet, frameNum(a.frames[preview.pos]), (size - w) / 2, (size - h) / 2, w, h, $('flipPreview').checked);
+    var f = a.frames[preview.pos];
+    $('readout').innerHTML = 'image <b>' + (preview.pos + 1) + '</b> / ' + a.frames.length + ' · n° <b>' + frameNum(f) + '</b> de la planche · '
+        + '<b>' + Math.round(1000 / a.frameRate + frameDur(f)) + '</b> ms' + (preview.pauseUntil ? ' · (fin, rejoue…)' : '');
+    document.querySelectorAll('#frames .frame').forEach(function(el){ el.classList.toggle('playing', Number(el.dataset.i) === preview.pos); });
+}
+function loop(t){
+    var dt = preview.last ? Math.min(100, t - preview.last) : 0;
+    preview.last = t;
+    if(preview.playing && state.data){ stepPreview(dt); }
+    if(state.data){ drawPreview(); }
+    requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// ACTIONS
+// ---------------------------------------------------------------------------------------------------------
+function selectAnim(key){
+    state.current = key; state.selected = -1;
+    renderList.noScroll = true; renderAll(); renderList.noScroll = false;
+    restartPreview();
+    if(!preview.playing){ togglePlay(); }
+}
+function togglePlay(){
+    preview.playing = !preview.playing;
+    if(preview.playing && preview.pauseUntil === 0){
+        var a = currentAnim();
+        if(a && preview.pos >= a.frames.length - 1 && a.repeat !== -1){ restartPreview(); }
+    }
+    $('playBtn').textContent = preview.playing ? '⏸ Pause' : '▶ Lecture';
+}
+function stepManual(d){
+    var a = currentAnim(); if(!a || !a.frames.length){ return; }
+    preview.playing = false; $('playBtn').textContent = '▶ Lecture';
+    preview.pauseUntil = 0;
+    preview.pos = (preview.pos + d + a.frames.length) % a.frames.length;
+    preview.elapsed = 0;
+}
+function uniqueKey(base){
+    var k = base, i = 2;
+    while(state.data.animations.some(function(a){ return a.key === k; })){ k = base + i++; }
+    return k;
+}
+function sheetClick(n){
+    var a = currentAnim(); if(!a){ return; }
+    var mode = document.querySelector('input[name=clickMode]:checked').value;
+    if(mode === 'replace' && state.selected >= 0){
+        mutate(function(a){ a.frames[state.selected] = makeFrame(n, frameDur(a.frames[state.selected])); }, true);
+        return;
+    }
+    mutate(function(a){
+        var at = state.selected >= 0 ? state.selected + 1 : a.frames.length;
+        a.frames.splice(at, 0, n);
+        state.selected = at;
+    }, true);
+}
+
+function bind(){
+    $('animList').addEventListener('click', function(e){ var it = e.target.closest('.item'); if(it){ selectAnim(it.dataset.key); } });
+    $('search').addEventListener('input', renderList);
+    $('sheetFilter').addEventListener('change', renderList);
+    $('newBtn').addEventListener('click', function(){
+        var sheet = $('sheetFilter').value || (currentAnim() ? currentAnim().sheet : Object.keys(state.sheets)[0]);
+        var key = prompt('Nom de la nouvelle animation :', uniqueKey('newAnim'));
+        if(!key){ return; }
+        if(state.data.animations.some(function(a){ return a.key === key; })){ alert('Ce nom existe déjà.'); return; }
+        mutate(function(){
+            state.data.animations.push({ key: key, sheet: sheet, frameRate: 8, repeat: 0, frames: [] });
+            state.current = key; state.selected = -1;
+        });
+    });
+    $('dupBtn').addEventListener('click', function(){
+        var a = currentAnim(); if(!a){ return; }
+        var key = prompt('Nom de la copie :', uniqueKey(a.key + 'Copy'));
+        if(!key){ return; }
+        if(state.data.animations.some(function(x){ return x.key === key; })){ alert('Ce nom existe déjà.'); return; }
+        mutate(function(a){
+            var copy = JSON.parse(JSON.stringify(a)); copy.key = key; delete copy._renamedFrom;
+            state.data.animations.splice(state.data.animations.indexOf(a) + 1, 0, copy);
+            state.current = key; state.selected = -1;
+        });
+    });
+    $('delBtn').addEventListener('click', function(){
+        var a = currentAnim(); if(!a){ return; }
+        if(!confirm('Supprimer l\'animation « ' + a.key + ' » ?\nLe jeu plantera s\'il essaie encore de la jouer.')){ return; }
+        mutate(function(a){
+            var list = state.data.animations, i = list.indexOf(a);
+            list.splice(i, 1);
+            state.current = list.length ? list[Math.min(i, list.length - 1)].key : null; state.selected = -1;
+        });
+    });
+
+    $('pKey').addEventListener('change', function(){
+        var a = currentAnim(), v = this.value.trim();
+        if(!v || v === a.key){ this.value = a.key; return; }
+        if(state.data.animations.some(function(x){ return x.key === v; })){ alert('Ce nom existe déjà.'); this.value = a.key; return; }
+        mutate(function(a){
+            if(!a._renamedFrom && state.original.some(function(o){ return o.key === a.key; })){ a._renamedFrom = a.key; }
+            if(a._renamedFrom === v){ delete a._renamedFrom; }
+            a.key = v; state.current = v;
+        }, true);
+    });
+    $('pSheet').addEventListener('change', function(){
+        var v = this.value;
+        mutate(function(a){ a.sheet = v; }, false);
+    });
+    $('pRate').addEventListener('change', function(){
+        var v = Number(this.value);
+        if(!(v > 0)){ renderProps(); return; }
+        mutate(function(a){ a.frameRate = v; }, true);
+    });
+    $('pLoop').addEventListener('change', function(){
+        var on = this.checked;
+        mutate(function(a){ a.repeat = on ? -1 : 0; });
+    });
+    $('pRepeat').addEventListener('change', function(){
+        var v = Math.max(0, Math.floor(Number(this.value) || 0));
+        mutate(function(a){ a.repeat = v; });
+    });
+    $('pYoyo').addEventListener('change', function(){
+        var on = this.checked;
+        mutate(function(a){ if(on){ a.yoyo = true; } else { delete a.yoyo; } });
+    });
+    $('pNote').addEventListener('change', function(){
+        var v = this.value.trim();
+        mutate(function(a){ if(v){ a.note = v; } else { delete a.note; } }, true);
+    });
+
+    var frames = $('frames');
+    frames.addEventListener('click', function(e){
+        var el = e.target.closest('.frame'); if(!el){ return; }
+        var i = Number(el.dataset.i);
+        var act = e.target.dataset && e.target.dataset.act;
+        if(act === 'del'){ mutate(function(a){ a.frames.splice(i, 1); state.selected = Math.min(i, a.frames.length - 1); }, true); return; }
+        if(act === 'dup'){ mutate(function(a){ a.frames.splice(i + 1, 0, JSON.parse(JSON.stringify(a.frames[i]))); state.selected = i + 1; }, true); return; }
+        if(act === 'left' && i > 0){ mutate(function(a){ var f = a.frames.splice(i, 1)[0]; a.frames.splice(i - 1, 0, f); state.selected = i - 1; }, true); return; }
+        if(act === 'right'){ mutate(function(a){ if(i >= a.frames.length - 1){ return; } var f = a.frames.splice(i, 1)[0]; a.frames.splice(i + 1, 0, f); state.selected = i + 1; }, true); return; }
+        if(e.target.tagName === 'INPUT'){ return; }
+        state.selected = state.selected === i ? -1 : i;
+        preview.playing = false; $('playBtn').textContent = '▶ Lecture'; preview.pos = i; preview.elapsed = 0; preview.pauseUntil = 0;
+        renderFrames(); renderSheet();
+    });
+    frames.addEventListener('change', function(e){
+        if(!e.target.classList.contains('dur')){ return; }
+        var i = Number(e.target.closest('.frame').dataset.i);
+        var v = Math.max(0, Math.round(Number(e.target.value) || 0));
+        mutate(function(a){ a.frames[i] = makeFrame(frameNum(a.frames[i]), v); }, true);
+    });
+    var dragFrom = -1;
+    frames.addEventListener('dragstart', function(e){ var el = e.target.closest('.frame'); if(el){ dragFrom = Number(el.dataset.i); e.dataTransfer.effectAllowed = 'move'; } });
+    frames.addEventListener('dragover', function(e){
+        var el = e.target.closest('.frame'); if(!el || dragFrom < 0){ return; }
+        e.preventDefault();
+        frames.querySelectorAll('.dragover').forEach(function(x){ x.classList.remove('dragover'); });
+        el.classList.add('dragover');
+    });
+    frames.addEventListener('drop', function(e){
+        var el = e.target.closest('.frame'); if(!el || dragFrom < 0){ return; }
+        e.preventDefault();
+        var to = Number(el.dataset.i), from = dragFrom; dragFrom = -1;
+        if(to === from){ renderFrames(); return; }
+        mutate(function(a){ var f = a.frames.splice(from, 1)[0]; a.frames.splice(to, 0, f); state.selected = to; }, true);
+    });
+    frames.addEventListener('dragend', function(){ dragFrom = -1; frames.querySelectorAll('.dragover').forEach(function(x){ x.classList.remove('dragover'); }); });
+
+    $('sheetGrid').addEventListener('click', function(e){ var c = e.target.closest('.cell'); if(c){ sheetClick(Number(c.dataset.n)); } });
+    $('cellSize').addEventListener('input', function(){ $('sheetGrid').style.setProperty('--cell', this.value + 'px'); });
+    $('hideEmpty').addEventListener('change', renderSheet);
+
+    $('playBtn').addEventListener('click', togglePlay);
+    $('prevBtn').addEventListener('click', function(){ stepManual(-1); });
+    $('nextBtn').addEventListener('click', function(){ stepManual(1); });
+    $('restartBtn').addEventListener('click', function(){ restartPreview(); if(!preview.playing){ togglePlay(); } });
+
+    $('undoBtn').addEventListener('click', undo);
+    $('redoBtn').addEventListener('click', redo);
+    $('saveBtn').addEventListener('click', save);
+    $('reloadBtn').addEventListener('click', function(){
+        if(state.dirty && !confirm('Abandonner les modifications non enregistrées ?')){ return; }
+        loadAll().catch(showLoadError);
+    });
+    $('pickDirBtn').addEventListener('click', async function(){
+        try{
+            state.dirHandle = await window.showDirectoryPicker({ id: 'warrior-striker', mode: 'readwrite' });
+            await loadAll();
+        }catch(e){
+            if(e && e.name === 'AbortError'){ return; }
+            state.dirHandle = null;
+            $('openError').textContent = 'Impossible de lire ' + DATA_PATH + ' dans ce dossier (' + e.message + ').';
+            $('openError').classList.remove('hidden');
+        }
+    });
+
+    document.addEventListener('keydown', function(e){
+        var typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+        if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); save(); return; }
+        if(typing){ return; }
+        if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+        if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
+        if(e.key === ' '){ e.preventDefault(); togglePlay(); }
+        else if(e.key === 'ArrowLeft'){ e.preventDefault(); stepManual(-1); }
+        else if(e.key === 'ArrowRight'){ e.preventDefault(); stepManual(1); }
+        else if((e.key === 'Delete' || e.key === 'Backspace') && state.selected >= 0){
+            e.preventDefault();
+            var i = state.selected;
+            mutate(function(a){ a.frames.splice(i, 1); state.selected = Math.min(i, a.frames.length - 1); }, true);
+        }
+    });
+    window.addEventListener('beforeunload', function(e){ if(state.dirty){ e.preventDefault(); e.returnValue = ''; } });
+}
+
+function showLoadError(e){
+    if(location.protocol === 'file:' || !state.data){
+        $('mainUI').classList.add('hidden');
+        $('openPanel').classList.remove('hidden');
+        if(!window.showDirectoryPicker){
+            $('pickDirBtn').disabled = true;
+            $('openError').textContent = 'Ce navigateur ne permet pas d\'ouvrir un dossier : utilise Chrome ou Edge, ou ouvre la page par un serveur local.';
+            $('openError').classList.remove('hidden');
+        }
+        setStatus(location.protocol === 'file:' ? 'Choisis le dossier du jeu' : 'Erreur : ' + e.message, location.protocol === 'file:' ? '' : 'error');
+    }else{
+        setStatus('Erreur : ' + e.message, 'error');
+    }
+}
+
+bind();
+requestAnimationFrame(loop);
+loadAll().catch(showLoadError);
+</script>
+</body>
+</html>

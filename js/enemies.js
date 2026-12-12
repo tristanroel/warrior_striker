@@ -478,16 +478,12 @@ function enemyAtLedge(enemy){
 
 // CHUTE D'UNE PLATEFORME : un ennemi libre (debout, qui marche ou recule) qui tombe joue sa pose en l'air.
 // Renvoie true tant qu'il tombe : son IA attend alors l'atterrissage (il garde son élan horizontal).
-var ENEMY_AIR_FRAMES = {
-    Enemy1: [15, 16], CrossBow: [122, 123], PoleAxe: [82, 83],
-    SpearMan: [58, 59], Assassin: [42, 43], RunMan: [100, 101],
-};
 var ENEMY_FALL_MIN_VY = 120;        // vitesse de chute à partir de laquelle on considère qu'il tombe (px/s)
 var ENEMY_FALL_STATES = [0, 1, 5];  // debout, marche vers le joueur, recule
 function enemyFalling(enemy){
     var d = enemy.data.list;
     var body = enemy.body;
-    var falling = !!(body && ENEMY_AIR_FRAMES[d.type] && d.health > 0 &&
+    var falling = !!(body && enemy.scene.anims.exists('air' + d.type) && d.health > 0 &&
         ENEMY_FALL_STATES.indexOf(d.CounterMove) !== -1 &&
         !body.blocked.down && !body.touching.down && body.velocity.y > ENEMY_FALL_MIN_VY);
     if(falling && !d.falling){ enemy.anims.play('air' + d.type, true); }

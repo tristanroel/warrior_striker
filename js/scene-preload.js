@@ -20,6 +20,7 @@ function preload(){
     this.load.spritesheet('flags','assets/Sprites/Flags.png', {frameWidth : 15, frameHeight : 11});
     this.load.spritesheet('seal','assets/Sprites/fx.png', {frameWidth : 170, frameHeight : 170});
 
+    this.load.json('animations', 'assets/animations.json');  // animations (voir js/animations.js)
     this.load.spritesheet('hero', 'assets/Sprites/hero.png',{frameWidth: 170, frameHeight: 170});
     this.load.spritesheet('heroBigIdle', 'assets/Sprites/heroBigIdle.png',{frameWidth: 170, frameHeight: 170});   // pose à l'arrêt avec l'épée massive
     this.load.image('bigSwordPlanted', 'assets/Sprites/bigSwordPlanted.png');   // épée massive plantée au début du niveau
