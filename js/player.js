@@ -271,6 +271,13 @@ function fallAction(){                                                          
 
 }
 
+// ATTAQUE EN L'AIR : le joueur garde sa vitesse (avant, update la remettait à 0 à chaque frame et l'animation ne la
+// rétablissait qu'à chaque image : il était ralenti). Une direction tenue garde le contrôle, sinon il garde son élan.
+var jumpAttackVelocityX = 0;
+function jumpAttackInProgress(){
+    return (counterMovePlayer === 1 || counterMovePlayer === 2) && playerInGround === false &&
+           !playerIsDead() && currentAnimKey() === 'jumpAtk';
+}
 function attackJump(){                                                                                      //attack jump
     player.anims.play('jumpAtk', true);
     var nameAttack4 = 'jumpAtk';
@@ -278,7 +285,7 @@ function attackJump(){                                                          
     gamepadJump = false
     attackintheair = true;
     rageValue = 1;
-    var velocityX = player.body.velocity.x
+    jumpAttackVelocityX = player.body.velocity.x;      // élan gardé pendant le coup (voir jumpAttackInProgress)
     player.data.list.Eject = 3;
 
     setAnimListener(player, 'jumpAtk', ()=>{
@@ -288,9 +295,6 @@ function attackJump(){                                                          
             }
             if(player.anims.currentFrame.index >= 5){
                 colideATK.setX(0)
-            }
-            if(player.anims.currentFrame.index < 25){
-                player.body.velocity.x = velocityX;
             }
             if(playerInGround === true || player.anims.currentFrame.index >= 25){
                 counterMovePlayer = 0; 

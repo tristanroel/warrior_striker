@@ -414,7 +414,11 @@ function update(time, delta){
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-        if (dirIsDown('LEFT') && counterMovePlayer === 0 || padLeft() && counterMovePlayer === 0){           //left
+        if(jumpAttackInProgress()){                                                                      // attaque en l'air : pas ralenti
+                var airDir = (dirIsDown('LEFT') || padLeft()) ? -1 : ((dirIsDown('RIGHT') || padRight()) ? 1 : 0);
+                player.setVelocityX(airDir !== 0 ? airDir * playerVelocityX : jumpAttackVelocityX);
+            }
+        else if (dirIsDown('LEFT') && counterMovePlayer === 0 || padLeft() && counterMovePlayer === 0){           //left
                 heroLeft();
 
             }
