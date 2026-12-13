@@ -414,7 +414,13 @@ function update(time, delta){
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-        if(jumpAttackInProgress()){                                                                      // attaque en l'air : pas ralenti
+        if(jumpLocked && (playerInGround === true || playerIsDead() || [0, 1, 2].indexOf(counterMovePlayer) === -1)){
+                jumpLocked = false;                                                                     // atterri, ou autre action (dash, spéciale...)
+            }
+        if(jumpLocked){                                                                                 // saut lancé : plus de contrôle
+                player.setVelocityX(jumpLockVelocityX);
+            }
+        else if(jumpAttackInProgress()){                                                                 // attaque en l'air : pas ralenti
                 var airDir = (dirIsDown('LEFT') || padLeft()) ? -1 : ((dirIsDown('RIGHT') || padRight()) ? 1 : 0);
                 player.setVelocityX(airDir !== 0 ? airDir * playerVelocityX : jumpAttackVelocityX);
             }

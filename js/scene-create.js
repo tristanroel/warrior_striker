@@ -48,6 +48,7 @@ function create(){
     goldenQueued = 0;
     currentScene = this;
     attackintheair = false;
+    jumpLocked = false;
     counterMovePlayer = 0;
     playerVelocityX = 0;
     playerInGround = false;

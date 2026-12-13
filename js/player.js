@@ -252,12 +252,19 @@ function updateDashAttack(){
     player.setVelocityX((player.flipX ? -1 : 1) * playerVelocityX * DASH_SPEED * factor);
 }
 
+// SAUT : une fois lancé, le joueur ne dirige plus le personnage jusqu'à l'atterrissage ; il garde la vitesse
+// horizontale du décollage (voir le déplacement dans update). Le verrou saute dès que le joueur n'est plus libre
+// ou en attaque simple (dash, spéciale, recul, escalade...), et à l'atterrissage.
+var jumpLocked = false;
+var jumpLockVelocityX = 0;
 function jumpAction(){                                                                                    // Jump
     if(playerInGround === true){ 
         player.anims.play('jump', true);
         gamepadJump = false
         player.setVelocityY(-450);
         playerInGround = false;
+        jumpLocked = true;                              // plus de contrôle jusqu'à l'atterrissage
+        jumpLockVelocityX = player.body.velocity.x;     // élan du décollage (0 = saut sur place)
 
     }
     else{
@@ -272,7 +279,8 @@ function fallAction(){                                                          
 }
 
 // ATTAQUE EN L'AIR : le joueur garde sa vitesse (avant, update la remettait à 0 à chaque frame et l'animation ne la
-// rétablissait qu'à chaque image : il était ralenti). Une direction tenue garde le contrôle, sinon il garde son élan.
+// rétablissait qu'à chaque image : il était ralenti). Après un saut, c'est l'élan du saut qui compte (jumpLocked) ;
+// en tombant sans avoir sauté, une direction tenue garde le contrôle, sinon il garde son élan.
 var jumpAttackVelocityX = 0;
 function jumpAttackInProgress(){
     return (counterMovePlayer === 1 || counterMovePlayer === 2) && playerInGround === false &&
