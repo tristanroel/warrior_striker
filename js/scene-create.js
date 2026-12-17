@@ -17,6 +17,8 @@ function create(){
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyBigSwordTexture); }, this);
     buildControlHelpVariants(this);     // aides : version clavier seul et version manette seule
     buildOpaqueBackground(this);        // fond du menu et du tableau des scores (frame 21 sans transparence)
+    fitWideSheet(this, 'controlHelp', 501, 318);      // après les deux lignes du dessus, qui lisent la bande d'origine
+    fitWideSheet(this, 'theEnemyBoss', 288, 288);     // trop larges pour des téléphones Android : écran noir
     this.events.on('postupdate', applyControlHelpDevice);
     this.events.once('shutdown', function(){ this.events.off('postupdate', applyControlHelpDevice); }, this);
 

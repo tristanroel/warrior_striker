@@ -608,8 +608,9 @@ function buildControlHelpVariants(scene){
         });
 
         ctx.putImageData(out, 0, 0);
-        scene.textures.addSpriteSheet('controlHelp_' + device, canvas, { frameWidth: FW, frameHeight: H });
+        var grid = addStripAsGrid(scene, 'controlHelp_' + device, canvas, FW, H);     // en grille : trop large pour des téléphones
         if(device === 'key'){
+            keyHelpGrid = grid;
             keyHelpCanvas = canvas;
             keyHelpBase = out;                                          // version clavier, touches par défaut
             keyHelpCaps = findKeycaps(out.data, W, H);
@@ -620,7 +621,7 @@ function buildControlHelpVariants(scene){
 
 // TOUCHES DESSINÉES DANS LES AIDES : chaque touche (fond EEEEEE, lettre 5x5) est reconnue par sa lettre
 // d'origine, qui donne son action ; on y redessine la lettre de la touche choisie par le joueur.
-var keyHelpCanvas = null, keyHelpBase = null, keyHelpCaps = [];
+var keyHelpCanvas = null, keyHelpGrid = null, keyHelpBase = null, keyHelpCaps = [];
 var KEYCAP_FACE = [0xEE, 0xEE, 0xEE];
 var KEYCAP_INK = [0x61, 0x62, 0x65];
 var KEYCAP_GLYPH_COLORS = ['616265', '57585B', '3D3D3D'];
@@ -732,6 +733,7 @@ function refreshKeyHelpGlyphs(){
         }
     });
     ctx.putImageData(img, 0, 0);
+    drawStripAsGrid(keyHelpCanvas, keyHelpGrid, CONTROL_HELP_W, keyHelpCanvas.height);
     game.textures.get('controlHelp_key').source[0].update();             // renvoie l'image au GPU
 }
 
@@ -790,4 +792,35 @@ function makeGolden(enemy){
         emitZone: { source: new Phaser.Geom.Rectangle(-25, -50, 50, 100) },
     });
     enemy.once('destroy', function(){ sparkles.destroy(); });
+}
+
+// TEXTURES TROP LARGES (téléphones Android) : beaucoup refusent une texture de plus de 4096 ou 8192 px de côté, et
+// l'affichent alors en NOIR. controlHelp.png (11523 px : panneau d'aide qui couvre l'écran) et boss1.png (9504 px)
+// sont des bandes d'une seule ligne : au lancement, on les range en grille, sans changer les numéros de frames.
+var MAX_TEXTURE_SIDE = 4096;
+
+// Dessine une bande (une ligne de frames) dans 'grid', en plusieurs lignes
+function drawStripAsGrid(strip, grid, fw, fh){
+    var ctx = grid.getContext('2d');
+    var cols = Math.floor(grid.width / fw), count = Math.floor(strip.width / fw);
+    ctx.clearRect(0, 0, grid.width, grid.height);
+    for(var n = 0; n < count; n++){
+        ctx.drawImage(strip, n * fw, 0, fw, fh, (n % cols) * fw, Math.floor(n / cols) * fh, fw, fh);
+    }
+}
+// Crée (ou remplace) la planche 'key' à partir d'une bande ; renvoie le canvas de la grille
+function addStripAsGrid(scene, key, strip, fw, fh){
+    var cols = Math.floor(MAX_TEXTURE_SIDE / fw), count = Math.floor(strip.width / fw);
+    var grid = document.createElement('canvas');
+    grid.width = Math.min(cols, count) * fw;
+    grid.height = Math.ceil(count / cols) * fh;
+    drawStripAsGrid(strip, grid, fw, fh);
+    if(scene.textures.exists(key)){ scene.textures.remove(key); }
+    scene.textures.addSpriteSheet(key, grid, { frameWidth: fw, frameHeight: fh });
+    return grid;
+}
+// À appeler dans create, avant tout sprite ou animation qui utilise la planche
+function fitWideSheet(scene, key, fw, fh){
+    var strip = scene.textures.get(key).getSourceImage();
+    if(strip.width > MAX_TEXTURE_SIDE){ addStripAsGrid(scene, key, strip, fw, fh); }     // sinon : déjà fait (scène relancée)
 }

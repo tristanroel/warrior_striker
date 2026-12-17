@@ -1,6 +1,6 @@
 // VERSION DU JEU, affichée en bas de l'écran d'accueil : +0.01 à chaque modification, avec sa date (jj.mm.aa)
-var GAME_VERSION = '0.72';
-var GAME_VERSION_DATE = '13.12.26';
+var GAME_VERSION = '0.73';
+var GAME_VERSION_DATE = '17.12.26';
 
 // POINT D'ENTRÉE : chargé en dernier (après js/*.js, voir index.html), quand toutes les fonctions existent.
 // Le reste du jeu est réparti dans le dossier js/ (une partie par fichier).
